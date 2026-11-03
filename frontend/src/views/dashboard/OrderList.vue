@@ -161,6 +161,9 @@
       <el-table-column label="建站类型" width="100" align="center">
         <template #default="{ row }"><el-tag v-if="row.site_tag !== undefined && row.site_tag !== null" :type="siteTagType(row.site_tag)">{{ siteTagLabel(row.site_tag) }}</el-tag><span v-else>—</span></template>
       </el-table-column>
+      <el-table-column v-if="isAdmin" prop="payment_channel" label="支付通道" min-width="120" show-overflow-tooltip>
+        <template #default="{ row }">{{ row.payment_channel || '待补充' }}</template>
+      </el-table-column>
       <el-table-column prop="pay_status_text" label="支付状态" width="90" />
       <el-table-column prop="customer_ip_country" label="国家" width="70" />
       <el-table-column prop="shipping_email" label="收货邮箱" width="180" />

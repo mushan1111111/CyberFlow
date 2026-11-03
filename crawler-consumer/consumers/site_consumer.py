@@ -104,6 +104,10 @@ class SiteConsumer(BaseConsumer):
             verify_ssl = _as_bool(platform.get("verifySsl", VERIFY_SSL))
             page_size = int(strategy.get("pageSize", 100))
 
+            async def on_retry(message):
+                await self.repo.wait_for_task_control(task_id)
+                await self.append_task_log(self.repo, task_id, message)
+
             crawler = AsyncSiteCrawler(
                 base_url,
                 username,
@@ -113,6 +117,7 @@ class SiteConsumer(BaseConsumer):
                 skip_site_check=_as_bool(strategy.get("skipSiteCheck", True)),
                 fetch_admin_login_url=_as_bool(strategy.get("fetchAdminLoginUrl", False)),
                 filter_built_only=_as_bool(strategy.get("filterBuiltOnly", False)),
+                on_retry=on_retry,
             )
             await self.append_task_log(self.repo, task_id, f"已连接站点管理平台，分页大小={page_size}")
             await self.repo.update_task_progress(task_id, 35, "正在拉取站点与域名数据")
@@ -175,12 +180,18 @@ class SiteConsumer(BaseConsumer):
             )
             platform = payload.get("platform", {})
             strategy = payload.get("strategy", {})
+
+            async def on_retry(message):
+                await self.repo.wait_for_task_control(task_id)
+                await self.append_task_log(self.repo, task_id, message)
+
             crawler = AsyncSiteIndexCrawler(
                 platform.get("baseUrl") or platform.get("base_url") or ADMIN_API_BASE_URL,
                 platform.get("username") or ADMIN_API_USERNAME,
                 platform.get("password") or ADMIN_API_PASSWORD,
                 verify_ssl=_as_bool(platform.get("verifySsl", VERIFY_SSL)),
                 page_size=int(strategy.get("pageSize", 100)),
+                on_retry=on_retry,
             )
             await self.append_task_log(self.repo, task_id, f"已连接收录统计平台，分页大小={crawler.page_size}")
             await self.repo.update_task_progress(task_id, 35, "正在拉取站点收录统计")

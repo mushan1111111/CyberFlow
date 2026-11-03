@@ -17,15 +17,15 @@ public final class SharedDataFields {
             entry("performance.site_count", "site_count", "batch_site_count"),
             entry("performance.valid_deduplicated_orders", "total_orders", "successful_orders",
                     "deduplicated_orders", "valid_deduplicated_orders", "valid_ordered_site_count",
-                    "ordered_site_count"),
+                    "ordered_site_count", "special_channel_orders", "special_channel_successful_orders"),
             entry("performance.order_conversion_rate", "order_conversion_rate", "conversion_rate"),
             entry("performance.site_conversion_rate", "site_conversion_rate"),
             entry("performance.hundred_site_conversion_rate", "hundred_site_conversion_rate"),
             entry("performance.successful_amount", "original_amount", "synced_amount", "successful_amount",
-                    "batch_site_amount"),
+                    "batch_site_amount", "special_channel_amount", "special_channel_synced_amount", "recovered_successful_amount"),
             entry("performance.commission", "batch_site_commission_base_rmb", "batch_site_commission_rate",
                     "regular_commission_rmb", "batch_site_commission_rmb", "commission_rmb",
-                    "total_member_commission_rmb"),
+                    "total_member_commission_rmb", "regular_commission_base_rmb"),
             entry("performance.breakdown", "classification_breakdown", "category_breakdown",
                     "customer_country_breakdown")
     );

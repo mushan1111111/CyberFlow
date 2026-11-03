@@ -8,10 +8,11 @@ from test_retired_site_orders import FakeCursor, FakePool
 
 class Response:
     status = 200
+    headers = {'Content-Type': 'application/json'}
     def __init__(self, data): self.data = data
     async def __aenter__(self): return self
     async def __aexit__(self, *args): return False
-    async def json(self): return self.data
+    async def json(self, **kwargs): return self.data
 
 
 class Client:

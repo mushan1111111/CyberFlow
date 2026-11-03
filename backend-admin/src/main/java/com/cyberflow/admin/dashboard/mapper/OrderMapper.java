@@ -97,7 +97,7 @@ public interface OrderMapper {
                                                  @Param("riskStatus") String riskStatus);
 
     @Select({"<script>",
-            "SELECT o.id, o.amount, o.currency, o.create_time, o.product_host, o.pay_status_text,",
+            "SELECT o.id, o.amount, o.currency, o.create_time, o.product_host, o.pay_status_text, o.payment_channel,",
             "o.customer_ip_country, o.shipping_email, o.shipping_address, o.admin_name, o.user_group,",
             "o.theme_name, o.product_category, COALESCE(s.site_tag, r.site_tag, o.site_tag) AS site_tag,",
             "o.product_info, o.is_fraud, o.is_valid, " + OrderStatusSql.LIST_STATUS_SQL + " AS risk_status,",

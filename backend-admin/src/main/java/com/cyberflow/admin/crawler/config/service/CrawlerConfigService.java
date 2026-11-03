@@ -9,6 +9,7 @@ import com.cyberflow.admin.crawler.config.mapper.CrawlerScheduleConfigMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.cyberflow.admin.dashboard.service.RevenueSettlementPolicy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.quartz.CronExpression;
@@ -126,7 +127,7 @@ public class CrawlerConfigService {
     public Map<String, Object> updateRevenueConfig(Map<String, Object> body) {
         Set<String> allowed = Set.of(
             "exchangeRate", "rateFactor", "leaderConfig", "teacherMap", "userMergeMap",
-            "departedEmployees"
+            "departedEmployees", "excludedUserGroups", "specialChannelOrderAmount", "specialChannelSettlementMode", "specialChannels"
         );
         for (Map.Entry<String, Object> entry : body.entrySet()) {
             if (!allowed.contains(entry.getKey())) continue;
@@ -143,6 +144,10 @@ public class CrawlerConfigService {
     }
 
     private static void validateRevenueValue(String key, Object value) {
+        if (Set.of("excludedUserGroups", "specialChannelOrderAmount", "specialChannelSettlementMode", "specialChannels").contains(key)) {
+            if (value == null) throw new IllegalArgumentException(key + " 不能为空");
+            RevenueSettlementPolicy.from(Map.of(key, value));
+        }
         if (Set.of("exchangeRate", "rateFactor").contains(key)) {
             final double number;
             try {
@@ -233,7 +238,12 @@ public class CrawlerConfigService {
 
     public Map<String, Object> getOrderStrategy() {
         Map<String, Object> cfg = getRuntimeConfig(false);
-        return group(cfg, "orderStrategy");
+        Map<String, Object> strategy = new LinkedHashMap<>(group(cfg, "orderStrategy"));
+        Map<String, Object> platform = new LinkedHashMap<>(group(cfg, "adminApi"));
+        String url = String.valueOf(strategy.getOrDefault("channelApiBaseUrl", "")).trim();
+        if (!url.isBlank()) platform.put("baseUrl", url);
+        strategy.put("channelPlatform", platform);
+        return strategy;
     }
 
     public Map<String, Object> getRevenueConfig() {
@@ -249,6 +259,10 @@ public class CrawlerConfigService {
 
     public Map<String, List<String>> getUserMergeMap() {
         return normalizeUserMergeMap(getRevenueConfig().getOrDefault("userMergeMap", Map.of()));
+    }
+
+    public List<String> getExcludedUserGroups() {
+        return RevenueSettlementPolicy.from(getRevenueConfig()).excludedGroups();
     }
 
     static Map<String, List<String>> normalizeUserMergeMap(Object value) {
@@ -556,6 +570,8 @@ public class CrawlerConfigService {
             "stylePrompt", DEFAULT_IMAGE_STYLE_PROMPT
         )));
         root.put("orderStrategy", new LinkedHashMap<>(Map.of(
+            "enrichPaymentChannel", true,
+            "channelApiBaseUrl", "http://216.152.147.6",
             "filterCardNumberExclude", new ArrayList<>(List.of("400000******0000", "411111******1111", "411111111111")),
             "pageSize", 100,
             "initialOrderId", "0"
@@ -563,6 +579,10 @@ public class CrawlerConfigService {
         root.put("revenue", new LinkedHashMap<>(Map.of(
             "exchangeRate", 6.73,
             "rateFactor", 0.42,
+            "excludedUserGroups", new ArrayList<>(List.of("AB", "C", "D")),
+            "specialChannelOrderAmount", 30,
+            "specialChannels", new ArrayList<>(),
+            "specialChannelSettlementMode", RevenueSettlementPolicy.BEFORE,
             "leaderConfig", new LinkedHashMap<>(),
             "teacherMap", new LinkedHashMap<>(Map.of(
                 "A-贺国君", "-hgj",

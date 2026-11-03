@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RevenueSiteConversionQueryTest {
     @Test
-    void personalSiteStatsUseAllSitesAndDateFilteredValidOrderSites() {
+    void personalSiteStatsUseCurrentSiteListAndDateFilteredValidOrderSites() {
         Configuration configuration = new Configuration();
         configuration.addMapper(RevenueMapper.class);
         Map<String, Object> parameters = new HashMap<>();
@@ -29,7 +29,9 @@ class RevenueSiteConversionQueryTest {
 
         assertTrue(sql.contains("COUNT(*) AS site_count"));
         assertTrue(sql.contains("COUNT(valid_sites.product_host) AS valid_ordered_site_count"));
-        assertTrue(sql.contains("FROM retired_site_info r"));
+        assertTrue(sql.contains("FROM site_info s LEFT JOIN"));
+        assertFalse(sql.contains("retired_site_info"));
+        assertFalse(sql.contains("special_channel_orders"));
         assertTrue(sql.contains("WHERE " + com.cyberflow.admin.dashboard.mapper.OrderStatusSql.VALID_SQL));
         assertTrue(sql.contains("create_time >= CONCAT(?, ' 00:00:00')"));
         assertTrue(sql.contains("create_time < DATE_ADD(?, INTERVAL 1 DAY)"));

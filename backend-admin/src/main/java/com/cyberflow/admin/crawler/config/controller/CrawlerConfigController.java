@@ -1,6 +1,7 @@
 package com.cyberflow.admin.crawler.config.controller;
 
 import com.cyberflow.admin.common.Result;
+import com.cyberflow.admin.common.DataScopeService;
 import com.cyberflow.admin.crawler.config.entity.CrawlerScheduleConfig;
 import com.cyberflow.admin.crawler.config.service.CrawlerConfigService;
 import com.cyberflow.admin.crawler.service.CrawlerService;
@@ -21,6 +22,7 @@ public class CrawlerConfigController {
 
     private final CrawlerConfigService crawlerConfigService;
     private final CrawlerService crawlerService;
+    private final DataScopeService dataScopeService;
 
     @GetMapping
     @PreAuthorize("hasAnyAuthority('crawler:site:start', 'crawler:order:view', 'crawler:collect:start')")
@@ -37,15 +39,21 @@ public class CrawlerConfigController {
     }
 
     @GetMapping("/revenue")
-    @PreAuthorize("hasAnyAuthority('crawler:revenue:view', 'crawler:revenue:update')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'crawler:revenue:view', 'crawler:revenue:update')")
     public Result<Map<String, Object>> getRevenueConfig() {
-        return Result.ok(crawlerConfigService.getRevenueConfig());
+        return Result.ok(visibleRevenueConfig(crawlerConfigService.getRevenueConfig()));
     }
 
     @PutMapping("/revenue")
-    @PreAuthorize("hasAuthority('crawler:revenue:update')")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN') or (hasAuthority('crawler:revenue:update') and !#body.containsKey('specialChannels'))")
     public Result<Map<String, Object>> updateRevenueConfig(@RequestBody Map<String, Object> body) {
-        return Result.ok(crawlerConfigService.updateRevenueConfig(body));
+        return Result.ok(visibleRevenueConfig(crawlerConfigService.updateRevenueConfig(body)));
+    }
+
+    private Map<String, Object> visibleRevenueConfig(Map<String, Object> config) {
+        Map<String, Object> visible = new java.util.LinkedHashMap<>(config);
+        if (!dataScopeService.current().administrator()) visible.remove("specialChannels");
+        return visible;
     }
 
     @GetMapping("/schedules")

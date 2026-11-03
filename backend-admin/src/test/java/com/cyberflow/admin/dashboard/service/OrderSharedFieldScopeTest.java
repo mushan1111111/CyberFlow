@@ -26,6 +26,47 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class OrderSharedFieldScopeTest {
+    @Test
+    @SuppressWarnings("unchecked")
+    void domainOrderDetailsAlsoHideChannelsForMembersWithAndWithoutDateFilter() {
+        for (boolean admin : List.of(false,true)) {
+            var orders = mock(OrderMapper.class);
+            var scopes = mock(DataScopeService.class);
+            when(scopes.current()).thenReturn(admin ? DataScope.all()
+                    : new DataScope(false,false,"A-member",List.of(),Set.of()));
+            var row = Map.<String,Object>of("id",1,"payment_channel","private-channel","amount",30);
+            when(orders.listOrdersByDomain(any(),any(),anyInt(),anyInt())).thenReturn(List.of(row));
+            when(orders.listOrdersByDomainAndDateRange(any(),any(),any(),any(),anyInt(),anyInt())).thenReturn(List.of(row));
+            var service = new DashboardService(mock(SiteInfoMapper.class),orders,mock(SiteIndexingHistoryMapper.class),
+                    mock(EcommerceProductMapper.class),mock(StringRedisTemplate.class),scopes);
+            for (boolean dated : List.of(false,true)) {
+                var result = service.getOrdersByDomain(1,20,"shop.example",dated?"2026-11-01":null,dated?"2026-11-03":null);
+                var visible = ((List<Map<String,Object>>)result.get("list")).get(0);
+                assertEquals(admin,visible.containsKey("payment_channel"));
+                assertEquals(30,visible.get("amount"));
+            }
+        }
+    }
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    @SuppressWarnings("unchecked")
+    void concreteChannelsAreAdminOnlyIncludingOwnAndSharedOrders(boolean administrator) {
+        var orders = mock(OrderMapper.class);
+        var scopes = mock(DataScopeService.class);
+        when(scopes.current()).thenReturn(administrator ? DataScope.all()
+                : new DataScope(false, false, "A-本人", List.of("A-成员"), Set.of("order.amount", "order.payment_channel")));
+        var own = Map.<String,Object>of("id", 1, "admin_name", "A-本人", "payment_channel", "private-channel", "amount", 30);
+        var shared = Map.<String,Object>of("id", 2, "admin_name", "A-成员", "payment_channel", "private-channel", "amount", 60);
+        when(orders.listOrdersFiltered(any(),any(),any(),any(),any(),any(),any(),any(),any(),any(),anyInt(),anyInt(),any(),any()))
+                .thenReturn(List.of(own, shared));
+        var service = new DashboardService(mock(SiteInfoMapper.class), orders, mock(SiteIndexingHistoryMapper.class),
+                mock(EcommerceProductMapper.class), mock(StringRedisTemplate.class), scopes);
+        var result = service.getOrders(1,20,null,null,null,null,null,null,null,null,null,null,null);
+        var rows = (List<Map<String,Object>>)result.get("list");
+        for (var row : rows) assertEquals(administrator, row.containsKey("payment_channel"));
+        assertEquals(30, rows.get(0).get("amount"));
+        assertEquals("private-channel", own.get("payment_channel"));
+    }
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void buildTypeFilteringIncludesSharedOwnersOnlyWhenTheFieldIsGranted(boolean typeGranted) {

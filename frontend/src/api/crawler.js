@@ -135,3 +135,7 @@ export function getTaskCrawlLog(taskId, params) {
 export function downloadTaskCrawlLog(taskId) {
   return request.get(`/admin/crawler/task-history/tasks/${taskId}/log/download`, { responseType: 'blob' })
 }
+
+export function getRevenueChannels() {
+  return request.get('/admin/crawler/config/revenue/channels')
+}

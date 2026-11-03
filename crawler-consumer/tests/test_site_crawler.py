@@ -7,6 +7,8 @@ from crawlers.site_crawler import AsyncSiteCrawler
 class FakeResponse:
     def __init__(self, payload):
         self.payload = payload
+        self.status = 200
+        self.headers = {"Content-Type": "application/json"}
 
     async def __aenter__(self):
         return self
@@ -14,7 +16,7 @@ class FakeResponse:
     async def __aexit__(self, exc_type, exc, tb):
         return False
 
-    async def json(self):
+    async def json(self, **_kwargs):
         return self.payload
 
 

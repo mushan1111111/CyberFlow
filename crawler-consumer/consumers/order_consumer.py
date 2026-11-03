@@ -18,6 +18,10 @@ from datetime import datetime, timezone
 from loguru import logger
 from consumers.base_consumer import BaseConsumer
 from crawlers.order_crawler import AsyncOrderCrawler
+from crawlers.order_channel_crawler import AsyncOrderChannelCrawler, channel_matches
+from consumers.order_channel_cache import source_key, refresh_channel_cache
+from crawlers.admin_api_http import AdminApiError
+from crawlers.site_index_crawler import normalize_domain
 from db.repository import CursorRepository, TaskCancelledError
 from config import QUEUE_ORDER_CRAWL, EXCHANGE_TASKS
 from config import VERIFY_SSL
@@ -98,11 +102,21 @@ class OrderConsumer(BaseConsumer):
             verify_ssl = _as_bool(platform.get("verifySsl", VERIFY_SSL))
             excluded_cards = strategy.get("filterCardNumberExclude") or []
 
+            async def on_retry(message):
+                await self.repo.wait_for_task_control(task_id)
+                await self.append_task_log(self.repo, task_id, message)
+
+            enrich_channels = _as_bool(strategy.get("enrichPaymentChannel", False))
+            backfill_numbers = await self._needs_order_number_backfill(user_group) if enrich_channels else False
+            if backfill_numbers:
+                await self.append_task_log(self.repo, task_id, "首次补充商户订单号：遍历旧接口历史页，仅补全已有订单的匹配编号")
             crawler = AsyncOrderCrawler(
                 base_url,
                 verify_ssl=verify_ssl,
                 page_size=int(strategy.get("pageSize", 100)),
                 filter_card_number_exclude=excluded_cards,
+                on_retry=on_retry,
+                backfill_order_numbers=backfill_numbers,
             )
             await self.append_task_log(
                 self.repo, task_id,
@@ -118,6 +132,16 @@ class OrderConsumer(BaseConsumer):
             await self.append_task_log(self.repo, task_id, f"开始保存 {len(records)} 条订单及商品详情")
             saved_count = await self._save_orders(records, user_group)
             await self.repo.update_cursor(f"order_crawler_{user_group}", new_cursor)
+            if enrich_channels:
+                await self._save_order_numbers(crawler.order_number_rows, user_group)
+                if backfill_numbers:
+                    await self.repo.update_cursor(f"order_channel_numbers_{user_group}", "done")
+                await self.repo.update_task_progress(task_id, 85, "旧订单已保存，正在按商户订单号补充支付通道")
+                try:
+                    await self._enrich_order_channels(user_group, strategy, task_id, on_retry)
+                except AdminApiError as error:
+                    await self.append_task_log(self.repo, task_id, f"旧接口订单已同步；通道补充未完成，下次重试：{error}")
+
             duration_ms = int((time.monotonic() - start) * 1000)
             await self.repo.update_task_status(
                 task_id, "SUCCESS", rows_affected=saved_count, duration_ms=duration_ms
@@ -146,6 +170,66 @@ class OrderConsumer(BaseConsumer):
             raise
         finally:
             await self.repo.close()
+
+    async def _needs_order_number_backfill(self, user_group):
+        if await self.repo.get_cursor(f"order_channel_numbers_{user_group}") == "done":
+            return False
+        async with self.repo.pool.acquire() as conn:
+            async with conn.cursor() as cur:
+                await cur.execute("SELECT COUNT(*) FROM orders WHERE user_group=%s AND merchant_order_num=''", (user_group,))
+                return (await cur.fetchone())[0] > 0
+
+    async def _save_order_numbers(self, numbers, user_group):
+        rows = [(merchant, user_group, order_id) for order_id, merchant in numbers.items()
+                if merchant and len(merchant) <= 128]
+        if not rows:
+            return
+        async with self.repo.pool.acquire() as conn:
+            async with conn.cursor() as cur:
+                await cur.executemany("UPDATE orders SET merchant_order_num=%s WHERE user_group=%s AND id=%s AND merchant_order_num=''", rows)
+
+    async def _enrich_order_channels(self, user_group, strategy, task_id, on_retry):
+        platform = strategy.get("channelPlatform", {})
+        base_url = str(platform.get("baseUrl") or "").strip()
+        username, password = platform.get("username"), platform.get("password")
+        if not base_url or not username or not password or password == "******":
+            await self.append_task_log(self.repo, task_id, "通道补充已跳过：请配置站点 Admin API 账号及通道接口地址")
+            return
+        crawler = AsyncOrderChannelCrawler(base_url, username, password,
+                    verify_ssl=_as_bool(platform.get("verifySsl", True)),
+                    page_size=int(strategy.get("pageSize", 100)), on_retry=on_retry, on_page=on_retry)
+        source = source_key(base_url, username)
+        message = await refresh_channel_cache(self.repo.pool, crawler, source)
+        await self.append_task_log(self.repo, task_id, message)
+        updates = []
+        async with self.repo.pool.acquire() as conn:
+            async with conn.cursor() as cur:
+                await cur.execute(
+                    "SELECT c.domain,c.merchant_order_num,c.payment_channel,c.platform_order_num FROM order_channel_cache c "
+                    "WHERE c.source_key=%s AND EXISTS (SELECT 1 FROM orders o WHERE o.user_group=%s "
+                    "AND o.merchant_order_num COLLATE utf8mb4_bin=c.merchant_order_num "
+                    "AND LOWER(CASE WHEN LEFT(TRIM(o.product_host),4)='www.' THEN SUBSTRING(TRIM(o.product_host),5) "
+                    "ELSE TRIM(o.product_host) END) COLLATE utf8mb4_bin=c.domain)", (source,user_group))
+                cached = [dict(zip(("domain","merchant_order_num","payment_channel","platform_order_num"), row))
+                          for row in await cur.fetchall()]
+                matches, ambiguous = channel_matches(cached)
+                await cur.execute("SELECT id,product_host,merchant_order_num,payment_channel,platform_order_num FROM orders "
+                                  "WHERE user_group=%s AND merchant_order_num<>''", (user_group,))
+                rows = await cur.fetchall()
+                matched = 0
+                for order_id, domain, merchant, old_channel, old_number in rows:
+                    match = matches.get((normalize_domain(domain), merchant))
+                    if match:
+                        channel, number = match
+                        matched += 1
+                        if channel != old_channel or (number and number != old_number):
+                            updates.append((channel, number, user_group, order_id, merchant))
+                if updates:
+                    await cur.executemany("UPDATE orders SET payment_channel=%s, "
+                        "platform_order_num=COALESCE(NULLIF(%s,''),platform_order_num) "
+                        "WHERE user_group=%s AND id=%s AND merchant_order_num=%s", updates)
+        await self.append_task_log(self.repo, task_id,
+            f"通道补充完成：缓存匹配 {matched} 笔，实际更新 {len(updates)} 笔，未匹配 {len(rows)-matched} 笔，歧义匹配键 {ambiguous} 个；仅更新通道与平台编号")
 
     async def _save_orders(self, records: list[dict], user_group: str) -> int:
         """批量写入订单数据，关联 site_info 表补全站点上下文。
@@ -216,8 +300,8 @@ class OrderConsumer(BaseConsumer):
                         """INSERT INTO orders (id, amount, currency, create_time, product_host,
                            pay_status_text, card_number, customer_ip_country, shipping_email,
                            shipping_address, is_valid, admin_name, user_group, theme_name,
-                           product_category, site_tag, product_info, is_alarm, is_fraud)
-                           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                           product_category, site_tag, product_info, payment_channel, merchant_order_num, platform_order_num, is_alarm, is_fraud)
+                           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                            ON DUPLICATE KEY UPDATE
                            amount=VALUES(amount), currency=VALUES(currency),
                            create_time=VALUES(create_time), product_host=VALUES(product_host),
@@ -229,6 +313,9 @@ class OrderConsumer(BaseConsumer):
                                WHEN JSON_LENGTH(VALUES(shipping_address)) > 0 THEN VALUES(shipping_address)
                                ELSE shipping_address
                            END,
+                           payment_channel=COALESCE(NULLIF(VALUES(payment_channel),''),payment_channel),
+                           merchant_order_num=COALESCE(NULLIF(VALUES(merchant_order_num),''),merchant_order_num),
+                           platform_order_num=COALESCE(NULLIF(VALUES(platform_order_num),''),platform_order_num),
                            is_valid=COALESCE(VALUES(is_valid), is_valid),
                            is_alarm=COALESCE(VALUES(is_alarm), is_alarm),
                            is_fraud=COALESCE(VALUES(is_fraud), is_fraud),
@@ -249,6 +336,8 @@ class OrderConsumer(BaseConsumer):
                          customer_country, shipping_email, shipping_address,
                          self._platform_flag(r.get("is_valid")), admin_name, effective_user_group,
                          theme_name, product_category, site_tag, product_info,
+                         r.get("payment_channel") or r.get("pay_channel_name") or "",
+                         str(r.get("orderSn") or "").strip(), r.get("platform_order_num") or "",
                          self._platform_alarm_code(r.get("is_alarm")),
                          self._risk_flag(r.get("is_alarm"))),
                     )

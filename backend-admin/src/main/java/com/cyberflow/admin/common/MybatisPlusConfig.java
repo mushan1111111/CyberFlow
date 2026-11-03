@@ -3,6 +3,8 @@ package com.cyberflow.admin.common;
 import com.baomidou.mybatisplus.annotation.DbType;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
+import com.cyberflow.admin.crawler.config.service.CrawlerConfigService;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -28,8 +30,9 @@ public class MybatisPlusConfig {
      * @return MybatisPlusInterceptor 实例
      */
     @Bean
-    public MybatisPlusInterceptor mybatisPlusInterceptor() {
+    public MybatisPlusInterceptor mybatisPlusInterceptor(ObjectProvider<CrawlerConfigService> configs) {
         var interceptor = new MybatisPlusInterceptor();
+        interceptor.addInnerInterceptor(new ExcludedGroupQueryInterceptor(() -> configs.getObject().getExcludedUserGroups()));
         interceptor.addInnerInterceptor(new PaginationInnerInterceptor(DbType.MYSQL));
         return interceptor;
     }

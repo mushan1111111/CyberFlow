@@ -242,11 +242,14 @@ public class DashboardService {
                 orderId, adminName, userGroup, domain, payStatus, currency, country,
                 ownerName, startDate, endDate, siteTag, riskStatus));
         if (!scope.administrator()) {
-            list.forEach(row -> {
+            for (int index = 0; index < list.size(); index++) {
+                Map<String, Object> row = new LinkedHashMap<>(list.get(index));
                 if (!scope.owns(Objects.toString(row.get("admin_name"), ""))) {
                     SharedDataFields.retainOrderFields(row, scope);
                 }
-            });
+                row.remove("payment_channel");
+                list.set(index, row);
+            }
             if (includeShared && scope.includesSharedOwners("order.")) {
                 if (!scope.canViewSharedField("order.amount")) {
                     summary.remove("total_amount");
@@ -537,6 +540,14 @@ public class DashboardService {
         } else {
             total = orderMapper.countOrdersByDomain(domain, ownerName);
             list = orderMapper.listOrdersByDomain(domain, ownerName, offset, size);
+        }
+
+        if (!dataScopeService.current().administrator()) {
+            list = list.stream().map(row -> {
+                Map<String, Object> visible = new LinkedHashMap<>(row);
+                visible.remove("payment_channel");
+                return visible;
+            }).toList();
         }
 
         var result = new LinkedHashMap<String, Object>();

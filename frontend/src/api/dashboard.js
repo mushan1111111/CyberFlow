@@ -32,6 +32,23 @@ export function getRevenueSummary(params) {
   return request.get('/admin/dashboard/revenue-summary', { params })
 }
 
+/** 导入特殊通道订单，按平台订单号去重。 */
+export function importSpecialChannelOrders(file) {
+  const data = new FormData()
+  data.append('file', file)
+  return request.post('/admin/dashboard/special-channel/import', data, { timeout: 120000 })
+}
+
+/** 查询全部特殊通道上传记录数量，包含排除组别及所有日期。 */
+export function getSpecialChannelSummary() {
+  return request.get('/admin/dashboard/special-channel/summary')
+}
+
+/** 管理员清空全部特殊通道上传记录。 */
+export function clearSpecialChannelOrders() {
+  return request.delete('/admin/dashboard/special-channel/clear', { timeout: 120000 })
+}
+
 /**
  * 获取站点列表（分页）
  * @param {Object} params - 查询参数 { page, size, adminName, domain, startDate, endDate }
