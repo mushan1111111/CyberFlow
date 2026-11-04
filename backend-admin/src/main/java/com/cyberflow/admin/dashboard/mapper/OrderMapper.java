@@ -49,8 +49,8 @@ public interface OrderMapper {
     int deleteAllOrders();
 
     /** Reset every order crawl cursor so the next crawl starts from the first page. */
-    @Delete("UPDATE crawl_cursor SET cursor_value = '0', last_sync_at = NOW() " +
-            "WHERE cursor_key LIKE 'order_crawler%'")
+    @Delete("DELETE FROM crawl_cursor WHERE cursor_key LIKE 'order_crawler%' " +
+            "OR cursor_key LIKE 'order_merchant_time_%'")
     int resetOrderCursors();
 
     String FILTER_ORDER_HOST_SQL = "LOWER(CASE WHEN LEFT(TRIM(o.product_host), 4) = 'www.' " +
@@ -68,7 +68,7 @@ public interface OrderMapper {
             "</if>";
 
     String FILTER_SQL = "<where>" +
-            "<if test='orderId != null and orderId != &quot;&quot;'> AND CAST(o.id AS CHAR) LIKE CONCAT('%', #{orderId}, '%')</if>" +
+            "<if test='orderId != null and orderId != &quot;&quot;'> AND o.merchant_order_num LIKE CONCAT('%', #{orderId}, '%')</if>" +
             "<if test='adminName != null and adminName != &quot;&quot;'> AND o.admin_name LIKE CONCAT('%', #{adminName}, '%')</if>" +
             "<if test='userGroup != null and userGroup != &quot;&quot;'> AND o.user_group = #{userGroup}</if>" +
             "<if test='ownerName != null'> AND FIND_IN_SET(o.admin_name, #{ownerName}) &gt; 0</if>" +
@@ -97,7 +97,7 @@ public interface OrderMapper {
                                                  @Param("riskStatus") String riskStatus);
 
     @Select({"<script>",
-            "SELECT o.id, o.amount, o.currency, o.create_time, o.product_host, o.pay_status_text,",
+            "SELECT o.id, o.merchant_order_num, o.amount, o.currency, o.create_time, o.product_host, o.pay_status_text, o.payment_channel,",
             "o.customer_ip_country, o.shipping_email, o.shipping_address, o.admin_name, o.user_group,",
             "o.theme_name, o.product_category, COALESCE(s.site_tag, r.site_tag, o.site_tag) AS site_tag,",
             "o.product_info, o.is_fraud, o.is_valid, " + OrderStatusSql.LIST_STATUS_SQL + " AS risk_status,",

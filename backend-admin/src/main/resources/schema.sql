@@ -241,7 +241,7 @@ CREATE TABLE IF NOT EXISTS order_fraud_reviews (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS orders (
-    id                  BIGINT NOT NULL,
+    id                  BIGINT NOT NULL AUTO_INCREMENT,
     amount              DECIMAL(10, 2),
     currency            VARCHAR(10),
     create_time         DATETIME,
@@ -255,6 +255,10 @@ CREATE TABLE IF NOT EXISTS orders (
     is_fraud            TINYINT,
     is_alarm            INT,
     dedupe_key           CHAR(64),
+    payment_channel      VARCHAR(100) NOT NULL DEFAULT '',
+    merchant_order_num   VARCHAR(128) NOT NULL DEFAULT '',
+    merchant_identity_key BINARY(32) NULL,
+    platform_order_num   VARCHAR(128) NOT NULL DEFAULT '',
     admin_name          VARCHAR(100),
     user_group          VARCHAR(32) NOT NULL,
     theme_name          VARCHAR(100),
@@ -262,6 +266,8 @@ CREATE TABLE IF NOT EXISTS orders (
     site_tag            TINYINT NOT NULL DEFAULT 0,
     product_info        JSON,
     PRIMARY KEY (user_group, id),
+    INDEX idx_order_local_id (id),
+    UNIQUE KEY uk_order_merchant_identity (user_group,merchant_identity_key),
     INDEX idx_create_time (create_time),
     INDEX idx_product_host (product_host),
     INDEX idx_order_user_group (user_group),
@@ -872,3 +878,30 @@ ON DUPLICATE KEY UPDATE parent_id=VALUES(parent_id),menu_name=VALUES(menu_name),
 UPDATE sys_menu SET sort_order=5 WHERE id=34;
 INSERT IGNORE INTO sys_role_menu(role_id,menu_id)
 SELECT r.id,m.id FROM sys_role r CROSS JOIN sys_menu m WHERE r.role_code='ROLE_ADMIN' AND m.id IN(73,74,75);
+
+-- Manual special-channel order imports
+CREATE TABLE IF NOT EXISTS special_channel_orders (
+    order_key VARCHAR(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL PRIMARY KEY COMMENT '平台订单号，保留完整文本',
+    admin_name VARCHAR(100) NOT NULL COMMENT 'Excel 建站人',
+    user_group VARCHAR(32) NOT NULL,
+    submitted_at DATETIME NOT NULL COMMENT 'Excel 提交时间，按业务本地时间统计',
+    domain VARCHAR(255) NOT NULL DEFAULT '',
+    import_token CHAR(36) NOT NULL COMMENT '用于准确反馈本次实际新增笔数',
+    imported_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_special_owner_date (admin_name, submitted_at),
+    KEY idx_special_group_date (user_group, submitted_at),
+    KEY idx_special_import_token (import_token)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Shared by tasks using the same Admin API account; never creates payment orders.
+CREATE TABLE IF NOT EXISTS order_channel_cache (
+    source_key CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    remote_id BIGINT NOT NULL,
+    submitted_at DATETIME NOT NULL,
+    domain VARCHAR(255) COLLATE utf8mb4_bin NOT NULL DEFAULT '',
+    merchant_order_num VARCHAR(128) COLLATE utf8mb4_bin NOT NULL DEFAULT '',
+    payment_channel VARCHAR(100) COLLATE utf8mb4_bin NOT NULL DEFAULT '',
+    platform_order_num VARCHAR(128) COLLATE utf8mb4_bin NOT NULL DEFAULT '',
+    PRIMARY KEY (source_key,remote_id),
+    KEY idx_channel_cache_match (source_key,domain,merchant_order_num)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

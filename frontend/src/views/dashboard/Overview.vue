@@ -82,6 +82,7 @@
     >
       <template #actions>
         <el-button text size="small" :loading="revenueLoading" @click="loadDashboard">刷新统计</el-button>
+        <el-button v-if="isAdmin" size="small" @click="specialChannelDialog = true">上传特殊通道</el-button>
 
         <div class="revenue-date-control">
           <span>订单统计</span>
@@ -128,6 +129,7 @@
             <el-table-column label="站点转化率" width="105" align="right"><template #default="{ row }">{{ formatPercent(row.site_conversion_rate) }}</template></el-table-column>
             <el-table-column label="百站转化率" width="105" align="right"><template #default="{ row }">{{ formatPercent(row.hundred_site_conversion_rate) }}</template></el-table-column>
             <el-table-column label="成功金额" min-width="130" align="right"><template #default="{ row }">{{ formatMoney(row.successful_amount) }}</template></el-table-column>
+            <el-table-column label="回款后成功金额" min-width="150" align="right"><template #default="{ row }">{{ formatMoney(row.recovered_successful_amount) }}</template></el-table-column>
             <el-table-column label="组员总提成(RMB)" min-width="190" align="right" fixed="right"><template #default="{ row }"><div class="commission-breakdown"><strong>{{ formatCommission(row.total_member_commission_rmb) }}</strong><small><span>普通 {{ formatCommission(row.regular_commission_rmb) }}</span><span>批量 {{ formatCommission(row.batch_site_commission_rmb) }}</span></small></div></template></el-table-column>
           </el-table>
         </el-tab-pane>
@@ -145,6 +147,7 @@
             <el-table-column label="站点转化率" width="105" align="right"><template #default="{ row }">{{ formatPercent(row.site_conversion_rate) }}</template></el-table-column>
             <el-table-column label="百站转化率" width="105" align="right"><template #default="{ row }">{{ formatPercent(row.hundred_site_conversion_rate) }}</template></el-table-column>
             <el-table-column label="小组成功金额" min-width="145" align="right"><template #default="{ row }">{{ formatMoney(row.original_amount) }}</template></el-table-column>
+            <el-table-column label="回款后成功金额" min-width="150" align="right"><template #default="{ row }">{{ formatMoney(row.recovered_successful_amount) }}</template></el-table-column>
             <el-table-column label="组长总提成(RMB)" min-width="210" align="right" fixed="right"><template #default="{ row }"><div class="commission-breakdown"><strong>{{ formatCommission(row.leader_total_commission_rmb ?? row.leader_commission_rmb) }}</strong><small><span>小组 {{ formatCommission(row.leader_commission_rmb) }}</span><span>个人 {{ formatCommission(row.leader_personal_commission_rmb) }}</span></small></div></template></el-table-column>
           </el-table>
         </el-tab-pane>
@@ -164,14 +167,36 @@
         </el-tab-pane>
       </el-tabs>
     </DataPanel>
+    <el-dialog v-model="specialChannelDialog" title="上传特殊通道订单" width="580px" :close-on-click-modal="!specialChannelBusy" :close-on-press-escape="!specialChannelBusy" :show-close="!specialChannelBusy">
+      <p>按建站人归属、提交时间统计。特殊通道金额 = 去重订单数 × {{ formatMoney(specialOrderAmount) }}。</p>
+      <p>请上传已去重订单。文件中的域名、站点信息不保存，站点数量以现有站点列表为准。</p>
+      <p>{{ specialSettlementDescription }}。单笔金额和结算方式可在「收入参数」修改。</p>
+      <p>相同平台订单号重复上传会跳过；缺少建站人的订单会在结果中提示。</p>
+      <el-upload v-model:file-list="specialChannelFiles" accept=".xlsx" :auto-upload="false" :limit="1" :disabled="specialChannelBusy" :on-change="onSpecialChannelFileChange" :on-exceed="onSpecialChannelFileExceed" :on-remove="clearSpecialChannelResult">
+        <el-button :disabled="specialChannelBusy">选择 Excel 文件</el-button>
+        <template #tip><div class="el-upload__tip">仅支持 .xlsx，最大 10MB。必需列：平台订单号、建站人、提交时间；组别可从“组”列或建站人账号前缀读取。</div></template>
+      </el-upload>
+      <el-alert v-if="specialChannelResult" class="special-channel-result" :type="specialChannelResult.unassigned_orders || specialChannelResult.excluded_orders ? 'warning' : 'success'" :closable="false" show-icon>
+        <template #title>新增 {{ specialChannelResult.imported_orders }} 笔，重复跳过 {{ specialChannelResult.duplicate_orders }} 笔，无归属跳过 {{ specialChannelResult.unassigned_orders }} 笔</template>
+        <p>其中 {{ specialChannelResult.excluded_orders || 0 }} 笔因组别配置排除统计。本次计价 {{ formatNumber(specialChannelResult.successful_orders) }} 笔，计价金额 {{ formatMoney(specialChannelResult.successful_amount) }}。请按文件提交时间选择统计日期查看。</p>
+        <p v-if="specialChannelResult.already_synced_orders">其中 {{ specialChannelResult.already_synced_orders }} 笔已由订单接口同步，不重复计入上传金额。</p>
+        <p v-for="warning in specialChannelResult.warnings" :key="warning">{{ warning }}</p>
+      </el-alert>
+      <template #footer>
+        <el-button v-if="isAdmin" type="danger" plain :loading="specialChannelClearing" :disabled="specialChannelUploading" @click="clearSpecialChannel">清空已上传数据</el-button>
+        <el-button :disabled="specialChannelBusy" @click="specialChannelDialog = false">关闭</el-button>
+        <el-button type="primary" :loading="specialChannelUploading" :disabled="specialChannelClearing || !specialChannelFiles.length || !!specialChannelResult" @click="uploadSpecialChannel">上传并计入统计</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserStore } from '@/store/user'
 import { Calendar, ArrowRight, Goods, InfoFilled, Money, ShoppingCart, WarningFilled } from '@element-plus/icons-vue'
-import { getOverview, getRevenueSummary } from '@/api/dashboard'
+import { getOverview, getRevenueSummary, importSpecialChannelOrders, getSpecialChannelSummary, clearSpecialChannelOrders } from '@/api/dashboard'
 import { useSiteGroups } from '@/composables/useSiteGroups'
 import RevenueRowDetails from '@/components/RevenueRowDetails.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -184,6 +209,64 @@ const revenue = ref({})
 const overviewLoading = ref(true)
 const revenueLoading = ref(false)
 const revenueTab = ref('personal')
+const specialChannelDialog = ref(false)
+const specialChannelFiles = ref([])
+const specialChannelUploading = ref(false)
+const specialChannelClearing = ref(false)
+const specialChannelBusy = computed(() => specialChannelUploading.value || specialChannelClearing.value)
+const specialChannelResult = ref(null)
+const clearSpecialChannelResult = () => { specialChannelResult.value = null }
+function onSpecialChannelFileChange(file) {
+  clearSpecialChannelResult()
+  if (!file.name.toLowerCase().endsWith('.xlsx') || file.size > 10 * 1024 * 1024) {
+    specialChannelFiles.value = []
+    ElMessage.error('请选择不超过 10MB 的 .xlsx 文件')
+  }
+}
+const onSpecialChannelFileExceed = () => ElMessage.warning('请先移除已选文件，再选择新的文件')
+async function clearSpecialChannel() {
+  if (!isAdmin.value || specialChannelBusy.value) return
+  specialChannelClearing.value = true
+  try {
+    const summary = await getSpecialChannelSummary()
+    const count = summary.data?.total_orders
+    if (count === 0) {
+      ElMessage.info('暂无已上传的特殊通道数据')
+      return
+    }
+    if (!Number.isSafeInteger(count) || count < 0) throw new Error('无法确认特殊通道订单数量，请刷新后重试')
+    await ElMessageBox.confirm(
+      `将清空全部特殊通道上传数据，当前共 ${count.toLocaleString('zh-CN')} 笔，包含所有日期、组别及被排除统计的记录。清空后成功金额和提成将重新计算，可重新上传正确文件。普通采集订单、站点和收入参数会保留。此操作不可撤销。`,
+      '清空特殊通道数据',
+      { type: 'warning', confirmButtonText: '确认清空全部特殊通道数据', cancelButtonText: '取消', confirmButtonType: 'danger' },
+    )
+    const response = await clearSpecialChannelOrders()
+    specialChannelResult.value = null
+    specialChannelFiles.value = []
+    ElMessage.success(`已清空 ${response.data?.deleted_orders ?? 0} 笔特殊通道订单`)
+    await loadDashboard()
+  } catch (error) {
+    if (error !== 'cancel' && error !== 'close' && error?.message?.startsWith('无法确认')) ElMessage.error(error.message)
+    // Network/API failures are displayed by the request interceptor.
+  } finally {
+    specialChannelClearing.value = false
+  }
+}
+async function uploadSpecialChannel() {
+  const file = specialChannelFiles.value[0]?.raw
+  if (!file || specialChannelBusy.value) return
+  specialChannelUploading.value = true
+  try {
+    const response = await importSpecialChannelOrders(file)
+    specialChannelResult.value = response.data
+    ElMessage.success('特殊通道订单已导入')
+    await loadDashboard()
+  } catch {
+    // The request interceptor displays the server's validation error.
+  } finally {
+    specialChannelUploading.value = false
+  }
+}
 const dateKey = date => {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -212,6 +295,10 @@ const formatCommission = value => value === undefined || value === null ? '—' 
 const formatPercent = value => value === undefined || value === null ? '—' : `${toNumber(value).toFixed(2)}%`
 const formatRate = value => value === undefined || value === null ? '—' : `${(toNumber(value) * 100).toFixed(2)}%`
 const revenueParameters = computed(() => revenue.value.parameters || {})
+const specialOrderAmount = computed(() => revenueParameters.value.special_channel_order_amount ?? 30)
+const specialSettlementDescription = computed(() => revenueParameters.value.special_channel_settlement_mode === 'AFTER_RECOVERY'
+  ? '回款后计入：普通成功金额 × 回款系数 + 特殊通道成功金额'
+  : '回款前计入：（普通成功金额 + 特殊通道成功金额）× 回款系数')
 const personalPerformance = computed(() => revenue.value.personal_performance || [])
 const leaderSummary = computed(() => revenue.value.leader_summary || [])
 const monthlyConversion = computed(() => revenue.value.monthly_conversion || [])
@@ -220,6 +307,12 @@ const personalDetails = row => [
   { label: '去重订单', value: formatNumber(row.deduplicated_orders) },
   { label: '有效出单站点', value: formatNumber(row.valid_ordered_site_count) },
   { label: '成功订单', value: formatNumber(row.successful_orders) },
+  { label: '特殊通道订单', value: formatNumber(row.special_channel_orders) },
+  { label: '特殊通道计价订单', value: formatNumber(row.special_channel_successful_orders) },
+  { label: '特殊通道成功金额', value: formatMoney(row.special_channel_amount) },
+  { label: '特殊通道实习生同步', value: formatMoney(row.special_channel_synced_amount) },
+  { label: '回款后成功金额', value: formatMoney(row.recovered_successful_amount) },
+  { label: '普通提成基数', value: formatCommission(row.regular_commission_base_rmb) },
   { label: '原成交金额', value: formatMoney(row.original_amount) },
   { label: '实习生同步', value: formatMoney(row.synced_amount) },
   { label: '批量站点', value: formatNumber(row.batch_site_count) },
@@ -234,6 +327,7 @@ const leaderDetails = row => [
   { label: '有效出单站点', value: formatNumber(row.valid_ordered_site_count) },
   { label: '组长个人业绩', value: formatMoney(row.leader_personal_amount) },
   { label: '小组提成基数', value: formatMoney(row.commission_base_amount) },
+  { label: '回款后提成基数', value: formatMoney(row.recovered_commission_base_amount) },
   { label: '小组提成', value: formatCommission(row.leader_commission_rmb) },
   { label: '个人提成', value: formatCommission(row.leader_personal_commission_rmb) },
 ]
@@ -290,7 +384,7 @@ const revenueRuleText = computed(() => {
   const rate = revenueParameters.value.exchange_rate || '—'
   const factor = revenueParameters.value.rate_factor || '—'
   const leader = isAdmin.value ? '组长 2% · ' : ''
-  return `汇率 ${rate} · 折算系数 ${factor} · 提成规则：${leader}普通 3/5/8% · 批量 2/4/6%`
+  return `特殊通道：去重订单数 × ${formatMoney(specialOrderAmount.value)} · ${specialSettlementDescription.value} · 汇率 ${rate} · 回款系数 ${factor} · 提成规则：${leader}普通 3/5/8% · 批量 2/4/6%`
 })
 
 let dashboardRequestId = 0
@@ -318,6 +412,9 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.special-channel-result {
+  margin-top: 20px;
+}
 .overview-page {
   max-width: var(--cf-page-max);
   margin: 0 auto;

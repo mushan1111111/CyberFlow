@@ -2,9 +2,13 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-# System deps for Scrapy + aiohttp
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc libxml2-dev libxslt-dev \
+# Use TLS and retry transient proxy/CDN failures when fetching Debian packages.
+RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
+    && printf '%s\n' 'Acquire::Retries "5";' 'Acquire::http::Timeout "30";' 'Acquire::https::Timeout "30";' \
+        > /etc/apt/apt.conf.d/80-network-retries \
+    && apt-get -o APT::Update::Error-Mode=any update \
+    && apt-get install -y --no-install-recommends \
+    ca-certificates gcc libxml2-dev libxslt-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # Python deps

@@ -17,8 +17,8 @@
       <el-form-item v-if="isAdmin" label="用户组">
         <el-segmented v-model="filters.userGroup" :options="groupOptions" @change="handleSearch" />
       </el-form-item>
-      <el-form-item label="订单号">
-        <el-input v-model="filters.orderId" placeholder="输入订单号" clearable @keyup.enter="handleSearch" />
+      <el-form-item label="商户订单号">
+        <el-input v-model="filters.orderId" placeholder="输入支付平台商户订单号" clearable @keyup.enter="handleSearch" />
       </el-form-item>
       <el-form-item label="站点域名">
         <el-input v-model="filters.domain" placeholder="输入订单站点" clearable @keyup.enter="handleSearch" />
@@ -131,7 +131,9 @@
           </div>
         </template>
       </el-table-column>
-      <el-table-column prop="id" label="订单ID" width="80" />
+      <el-table-column prop="merchant_order_num" label="商户订单号" min-width="180" show-overflow-tooltip>
+        <template #default="{ row }">{{ row.merchant_order_num || '未获取' }}</template>
+      </el-table-column>
       <el-table-column label="商品图片" width="190" align="center">
         <template #default="{ row }">
           <div v-if="row.productImages.length" class="order-product-images">
@@ -160,6 +162,9 @@
       </el-table-column>
       <el-table-column label="建站类型" width="100" align="center">
         <template #default="{ row }"><el-tag v-if="row.site_tag !== undefined && row.site_tag !== null" :type="siteTagType(row.site_tag)">{{ siteTagLabel(row.site_tag) }}</el-tag><span v-else>—</span></template>
+      </el-table-column>
+      <el-table-column v-if="isAdmin" prop="payment_channel" label="支付通道" min-width="120" show-overflow-tooltip>
+        <template #default="{ row }">{{ row.payment_channel || '待补充' }}</template>
       </el-table-column>
       <el-table-column prop="pay_status_text" label="支付状态" width="90" />
       <el-table-column prop="customer_ip_country" label="国家" width="70" />

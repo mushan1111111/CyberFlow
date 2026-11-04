@@ -4,7 +4,14 @@ WORKDIR /app
 COPY pom.xml .
 # RUN mvn dependency:go-offline -q
 COPY src/ src/
-RUN --mount=type=cache,target=/root/.m2 mvn package -DskipTests
+# Reuse downloaded artifacts and retry transient repository/TLS failures.
+RUN --mount=type=cache,target=/root/.m2,sharing=locked \
+    for attempt in 1 2 3; do \
+        if mvn -B -ntp -U package -DskipTests; then exit 0; fi; \
+        if [ "$attempt" -eq 3 ]; then exit 1; fi; \
+        echo "Maven build attempt $attempt failed; retrying in 5 seconds"; \
+        sleep 5; \
+    done
 
 # Stage 2: Run
 FROM eclipse-temurin:17-jre

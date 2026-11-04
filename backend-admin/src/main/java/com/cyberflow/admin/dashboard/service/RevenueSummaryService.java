@@ -57,6 +57,7 @@ public class RevenueSummaryService {
                 LocalDate.parse(effectiveStart), LocalDate.parse(effectiveEnd)) + 1;
         if (periodDays <= 0) throw new IllegalArgumentException("结束日期不能早于开始日期");
         Map<String, Object> config = configService.getRevenueConfig();
+        RevenueSettlementPolicy policy = RevenueSettlementPolicy.from(config);
         Map<String, String> teacherMap = stringMap(config.get("teacherMap"));
         Map<String, String> leaderMap = stringMap(config.get("leaderConfig"));
         // The crawler merges alias accounts into their primary one when it writes
@@ -69,8 +70,8 @@ public class RevenueSummaryService {
                 ? List.of()
                 : teacherSuffixes(scope.ownerNamesFor("performance."), teacherMap);
 
-        Map<String, AccountStats> accounts = loadAccounts(
-                userGroup, ownerName, teacherSuffixes, effectiveStart, effectiveEnd);
+        Map<AccountKey, AccountStats> accounts = loadAccounts(
+                userGroup, ownerName, teacherSuffixes, effectiveStart, effectiveEnd, policy);
 
         Map<String, PersonStats> people = new LinkedHashMap<>();
         for (AccountStats account : accounts.values()) {
@@ -80,6 +81,8 @@ public class RevenueSummaryService {
             person.totalOrders += account.totalOrders;
             person.validOrders += account.validOrders;
             person.successfulOrders += account.successfulOrders;
+            person.specialOrders += account.specialOrders;
+            person.specialAmount = person.specialAmount.add(account.specialAmount);
             person.standaloneOrders += account.standaloneOrders;
             person.batchOrders += account.batchOrders;
             person.copyOrders += account.copyOrders;
@@ -113,6 +116,7 @@ public class RevenueSummaryService {
                     PersonStats mentor = people.get(rule.getKey());
                     if (mentor != null) {
                         mentor.syncedAmount = mentor.syncedAmount.add(account.originalAmount);
+                        mentor.syncedSpecialAmount = mentor.syncedSpecialAmount.add(account.specialAmount);
                         mentor.syncedBatchSiteAmount = mentor.syncedBatchSiteAmount.add(account.batchSiteAmount);
                         mentor.commissionEligible = true;
                     }
@@ -146,7 +150,12 @@ public class RevenueSummaryService {
             BigDecimal successAmount = person.originalAmount.add(person.syncedAmount);
             BigDecimal batchSiteAmount = person.batchSiteAmount.add(person.syncedBatchSiteAmount);
             BigDecimal regularAmount = successAmount.subtract(batchSiteAmount).max(BigDecimal.ZERO);
-            BigDecimal regularCommission = commission(regularAmount, config);
+            BigDecimal specialAmount = person.specialAmount.add(person.syncedSpecialAmount);
+            BigDecimal factor = decimal(config.get("rateFactor"), "0.42");
+            BigDecimal recoveredAmount = policy.recoveredAmount(successAmount, specialAmount, factor);
+            BigDecimal regularCommissionBase = policy.recoveredAmount(regularAmount, specialAmount, factor)
+                    .multiply(decimal(config.get("exchangeRate"), "6.73"));
+            BigDecimal regularCommission = regularCommissionBase.multiply(regularCommissionRate(regularCommissionBase));
             BigDecimal batchCommissionBase = commissionBase(batchSiteAmount, config);
             BigDecimal batchCommissionRate = batchSiteCommissionRate(batchCommissionBase);
             BigDecimal batchCommission = batchCommissionBase.multiply(batchCommissionRate);
@@ -159,9 +168,20 @@ public class RevenueSummaryService {
             item.put("accounts", String.join(",", person.accounts));
             item.put("total_orders", person.totalOrders);
             item.put("successful_orders", person.successfulOrders);
+            if (person.specialOrders > 0) {
+                item.put("successful_orders", BigDecimal.valueOf(person.successfulOrders)
+                        .add(BigDecimal.valueOf(person.specialOrders).multiply(SpecialChannelImportService.SUCCESS_RATE)));
+            }
+            item.put("special_channel_orders", person.specialOrders);
+            item.put("special_channel_successful_orders", BigDecimal.valueOf(person.specialOrders)
+                    .multiply(SpecialChannelImportService.SUCCESS_RATE));
+            item.put("special_channel_amount", money(person.specialAmount));
+            item.put("special_channel_synced_amount", money(person.syncedSpecialAmount));
+            item.put("recovered_successful_amount", money(recoveredAmount));
+            item.put("regular_commission_base_rmb", money(regularCommissionBase));
             item.put("deduplicated_orders", person.totalOrders);
             item.put("valid_deduplicated_orders", person.validOrders);
-            item.put("original_amount", money(person.originalAmount));
+            item.put("original_amount", money(person.originalAmount.subtract(person.specialAmount)));
             item.put("synced_amount", money(person.syncedAmount));
             item.put("successful_amount", money(successAmount));
             item.put("site_count", person.siteCount);
@@ -205,7 +225,7 @@ public class RevenueSummaryService {
 
         List<Map<String, Object>> leaders = new ArrayList<>();
         if (scope.administrator()) {
-            Map<String, AccountStats> leaderAccounts = accounts;
+            Map<AccountKey, AccountStats> leaderAccounts = accounts;
             String leaderTotalsGroup = userGroup;
             Map<String, Map<String, Object>> groupOrderTotals = new HashMap<>();
             for (Map<String, Object> row : revenueMapper.groupOrderStats(
@@ -231,6 +251,13 @@ public class RevenueSummaryService {
                                 number(row.get("order_count")).longValue(), Long::sum);
             }
 
+            Map<String, Map<String, Object>> channelTotals = new HashMap<>();
+            if (!policy.specialChannels().isEmpty()) {
+                for (Map<String, Object> row : revenueMapper.groupChannelOrderStats(
+                        userGroup, null, List.of(), effectiveStart, effectiveEnd, policy.specialChannels())) {
+                    channelTotals.put(text(row, "user_group"), row);
+                }
+            }
             Set<String> currentGroups = new TreeSet<>(groupOrderTotals.keySet());
             leaderAccounts.values().stream().map(account -> account.group)
                     .filter(group -> group != null && !group.isBlank()).forEach(currentGroups::add);
@@ -238,18 +265,27 @@ public class RevenueSummaryService {
                 if (userGroup != null && !userGroup.equals(group)) continue;
                 List<AccountStats> members = leaderAccounts.values().stream().filter(a -> group.equals(a.group)).toList();
                 Map<String, Object> groupTotals = groupOrderTotals.getOrDefault(group, Map.of());
-                BigDecimal originalAmount = number(groupTotals.get("original_amount"));
+                Map<String, Object> channels = channelTotals.getOrDefault(group, Map.of());
+                BigDecimal manualSpecial = members.stream()
+                        .map(account -> account.specialAmount.subtract(account.channelSpecialAmount))
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+                BigDecimal groupSpecialAmount = manualSpecial.add(policy.specialAmount(number(channels.get("special_orders")).longValue()));
+                BigDecimal originalAmount = number(groupTotals.get("original_amount"))
+                        .subtract(number(channels.get("paid_amount"))).add(groupSpecialAmount);
                 String leaderName = leaderMap.getOrDefault(group, group + "组组长");
                 BigDecimal leaderPersonalAmount = personalSuccessfulAmount(
                         leaderName, members, teacherMap);
                 BigDecimal commissionBaseAmount = originalAmount.subtract(leaderPersonalAmount).max(BigDecimal.ZERO);
+                BigDecimal leaderSpecialAmount = personalAmount(leaderName, members, teacherMap, true);
+                BigDecimal recoveredBase = policy.recoveredAmount(commissionBaseAmount,
+                        groupSpecialAmount.subtract(leaderSpecialAmount).max(BigDecimal.ZERO),
+                        decimal(config.get("rateFactor"), "0.42"));
                 long sites = members.stream().mapToLong(a -> a.siteCount).sum();
                 long validOrderedSites = members.stream().mapToLong(a -> a.validOrderedSiteCount).sum();
                 long orders = number(groupTotals.get("total_orders")).longValue();
                 long validOrders = number(groupTotals.get("valid_orders")).longValue();
-                BigDecimal leaderCommission = commissionBaseAmount
+                BigDecimal leaderCommission = recoveredBase
                         .multiply(decimal(config.get("exchangeRate"), "6.73"))
-                        .multiply(decimal(config.get("rateFactor"), "0.42"))
                         .multiply(LEADER_COMMISSION_RATE);
                 // The leader also earns their own personal commission computed
                 // in the personal-performance section (regular + batch tiers).
@@ -269,6 +305,9 @@ public class RevenueSummaryService {
                 item.put("original_amount", money(originalAmount));
                 item.put("leader_personal_amount", money(leaderPersonalAmount));
                 item.put("commission_base_amount", money(commissionBaseAmount));
+                item.put("recovered_commission_base_amount", money(recoveredBase));
+                item.put("recovered_successful_amount", money(policy.recoveredAmount(originalAmount, groupSpecialAmount,
+                        decimal(config.get("rateFactor"), "0.42"))));
                 item.put("order_conversion_rate", percent(validOrders, sites));
                 item.put("site_conversion_rate", percent(validOrderedSites, sites));
                 item.put("hundred_site_conversion_rate",
@@ -305,6 +344,15 @@ public class RevenueSummaryService {
             stats.validOrders += number(row.get("valid_orders")).longValue();
             stats.successfulOrders += number(row.get("successful_orders")).longValue();
             stats.successfulAmount = stats.successfulAmount.add(number(row.get("successful_amount")));
+        }
+        if (!policy.specialChannels().isEmpty()) {
+            for (Map<String, Object> row : revenueMapper.domainChannelOrderStats(
+                    null, ownerName, teacherSuffixes, effectiveStart, effectiveEnd, policy.specialChannels())) {
+                DomainOrderStats stats = domainOrders.computeIfAbsent(domain(text(row, "product_host")), ignored -> new DomainOrderStats());
+                long count = number(row.get("special_orders")).longValue();
+                stats.successfulOrders += count - number(row.get("paid_orders")).longValue();
+                stats.successfulAmount = stats.successfulAmount.subtract(number(row.get("paid_amount"))).add(policy.specialAmount(count));
+            }
         }
         for (Map<String, Object> row : revenueMapper.revenueOrderCountriesByDomain(
                 effectiveStart, effectiveEnd, ownerName, teacherSuffixes)) {
@@ -379,6 +427,11 @@ public class RevenueSummaryService {
         parameters.put("rate_factor", decimal(config.get("rateFactor"), "0.42"));
         parameters.put("batch_site_commission_tiers", batchSiteCommissionTiers());
         parameters.put("commission_tiers", regularCommissionTiers());
+        parameters.put("special_channel_success_rate", SpecialChannelImportService.SUCCESS_RATE);
+        parameters.put("special_channel_order_amount", policy.orderAmount());
+        parameters.put("special_channel_settlement_mode", policy.mode());
+        if (scope.administrator()) parameters.put("special_channels", policy.specialChannels());
+        parameters.put("excluded_user_groups", policy.excludedGroups());
         if (scope.administrator()) parameters.put("leader_commission_rate", LEADER_COMMISSION_RATE);
         result.put("parameters", parameters);
         result.put("total_member_commission_rmb", money(totalMemberCommission));
@@ -407,12 +460,18 @@ public class RevenueSummaryService {
                 .thenComparing(row -> text(row, "real_name")));
     }
 
-    private Map<String, AccountStats> loadAccounts(String userGroup, String ownerName,
+    // A special-channel upload can use the same owner name in another group.
+    // Keep its revenue separate so it cannot reassign that owner's existing sites.
+    private record AccountKey(String adminName, String group) {}
+
+    private Map<AccountKey, AccountStats> loadAccounts(String userGroup, String ownerName,
                                                     List<String> teacherSuffixes,
-                                                    String startDate, String endDate) {
-        Map<String, AccountStats> accounts = new LinkedHashMap<>();
+                                                    String startDate, String endDate, RevenueSettlementPolicy policy) {
+        Map<AccountKey, AccountStats> accounts = new LinkedHashMap<>();
         for (Map<String, Object> row : revenueMapper.adminOrderStats(userGroup, ownerName, teacherSuffixes, startDate, endDate)) {
-            AccountStats stats = accounts.computeIfAbsent(text(row, "admin_name"), AccountStats::new);
+            AccountStats stats = accounts.computeIfAbsent(
+                    new AccountKey(text(row, "admin_name"), text(row, "user_group")),
+                    key -> new AccountStats(key.adminName()));
             stats.group = text(row, "user_group");
             stats.totalOrders = number(row.get("total_orders")).longValue();
             stats.validOrders = number(row.get("valid_orders")).longValue();
@@ -425,14 +484,18 @@ public class RevenueSummaryService {
         }
         for (Map<String, Object> row : revenueMapper.adminOrderCountryStats(
                 userGroup, ownerName, teacherSuffixes, startDate, endDate)) {
-            AccountStats stats = accounts.computeIfAbsent(text(row, "admin_name"), AccountStats::new);
+            AccountStats stats = accounts.computeIfAbsent(
+                    new AccountKey(text(row, "admin_name"), text(row, "user_group")),
+                    key -> new AccountStats(key.adminName()));
             stats.group = text(row, "user_group");
             stats.countryOrders.merge(countryName(row.get("customer_country")),
                     number(row.get("order_count")).longValue(), Long::sum);
         }
         for (Map<String, Object> row : revenueMapper.adminSiteStats(
                 userGroup, ownerName, teacherSuffixes, startDate, endDate)) {
-            AccountStats stats = accounts.computeIfAbsent(text(row, "admin_name"), AccountStats::new);
+            AccountStats stats = accounts.computeIfAbsent(
+                    new AccountKey(text(row, "admin_name"), text(row, "user_group")),
+                    key -> new AccountStats(key.adminName()));
             stats.group = text(row, "user_group");
             stats.siteCount = number(row.get("site_count")).longValue();
             stats.batchSiteCount = number(row.get("batch_site_count")).longValue();
@@ -440,12 +503,43 @@ public class RevenueSummaryService {
         }
         for (Map<String, Object> row : revenueMapper.adminOrderCategoryStats(
                 userGroup, ownerName, teacherSuffixes, startDate, endDate)) {
-            AccountStats stats = accounts.computeIfAbsent(text(row, "admin_name"), AccountStats::new);
+            AccountStats stats = accounts.computeIfAbsent(
+                    new AccountKey(text(row, "admin_name"), text(row, "user_group")),
+                    key -> new AccountStats(key.adminName()));
             stats.group = text(row, "user_group");
             stats.categoryOrders.merge(categoryName(row.get("category_name")),
                     number(row.get("order_count")).longValue(), Long::sum);
             stats.categoryOrderedSites.merge(categoryName(row.get("category_name")),
                     number(row.get("ordered_site_count")).longValue(), Long::sum);
+        }
+        if (!policy.specialChannels().isEmpty()) {
+            for (Map<String, Object> row : revenueMapper.adminChannelOrderStats(
+                    userGroup, ownerName, teacherSuffixes, startDate, endDate, policy.specialChannels())) {
+                AccountStats stats = accounts.computeIfAbsent(
+                        new AccountKey(text(row, "admin_name"), text(row, "user_group")),
+                        key -> new AccountStats(key.adminName()));
+                stats.group = text(row, "user_group");
+                long count = number(row.get("special_orders")).longValue();
+                BigDecimal fixed = policy.specialAmount(count);
+                stats.specialOrders += count;
+                stats.channelSpecialAmount = fixed;
+                stats.specialAmount = stats.specialAmount.add(fixed);
+                stats.originalAmount = stats.originalAmount.subtract(number(row.get("paid_amount"))).add(fixed);
+                stats.batchSiteAmount = stats.batchSiteAmount.subtract(number(row.get("batch_paid_amount")));
+                stats.successfulOrders -= number(row.get("paid_orders")).longValue();
+            }
+        }
+        for (Map<String, Object> row : revenueMapper.specialChannelStats(
+                userGroup, ownerName, teacherSuffixes, startDate, endDate)) {
+            AccountStats stats = accounts.computeIfAbsent(
+                    new AccountKey(text(row, "admin_name"), text(row, "user_group")),
+                    key -> new AccountStats(key.adminName()));
+            stats.group = text(row, "user_group");
+            long count = number(row.get("special_orders")).longValue();
+            stats.specialOrders += count;
+            BigDecimal amount = policy.specialAmount(count);
+            stats.specialAmount = stats.specialAmount.add(amount);
+            stats.originalAmount = stats.originalAmount.add(amount);
         }
         return accounts;
     }
@@ -487,27 +581,27 @@ public class RevenueSummaryService {
     private static BigDecimal personalSuccessfulAmount(String configuredLeaderName,
                                                         Collection<AccountStats> accounts,
                                                         Map<String, String> teacherMap) {
+        return personalAmount(configuredLeaderName, accounts, teacherMap, false);
+    }
+
+    private static BigDecimal personalAmount(String configuredLeaderName, Collection<AccountStats> accounts,
+                                             Map<String, String> teacherMap, boolean specialOnly) {
         String leaderName = configuredLeaderName;
         BigDecimal amount = accounts.stream()
                 .filter(account -> leaderName.equals(account.adminName))
-                .map(account -> account.originalAmount)
+                .map(account -> specialOnly ? account.specialAmount : account.originalAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         for (AccountStats account : accounts) {
             for (Map.Entry<String, String> rule : teacherMap.entrySet()) {
                 if (!hasSuffix(account.adminName, rule.getValue())) continue;
                 if (leaderName.equals(rule.getKey())) {
-                    amount = amount.add(account.originalAmount);
+                    amount = amount.add(specialOnly ? account.specialAmount : account.originalAmount);
                 }
                 break;
             }
         }
         return amount;
-    }
-
-    private BigDecimal commission(BigDecimal usd, Map<String, Object> config) {
-        BigDecimal base = commissionBase(usd, config);
-        return base.multiply(regularCommissionRate(base));
     }
 
     private BigDecimal commissionBase(BigDecimal usd, Map<String, Object> config) {
@@ -728,6 +822,8 @@ public class RevenueSummaryService {
         long totalOrders;
         long validOrders;
         long successfulOrders;
+        long specialOrders;
+        BigDecimal specialAmount = BigDecimal.ZERO;
         long standaloneOrders;
         long batchOrders;
         long copyOrders;
@@ -737,6 +833,7 @@ public class RevenueSummaryService {
         final Map<String, Long> categoryOrders = new LinkedHashMap<>();
         final Map<String, Long> categoryOrderedSites = new LinkedHashMap<>();
         final Map<String, Long> countryOrders = new LinkedHashMap<>();
+        BigDecimal channelSpecialAmount = BigDecimal.ZERO;
         BigDecimal originalAmount = BigDecimal.ZERO;
         BigDecimal batchSiteAmount = BigDecimal.ZERO;
         AccountStats(String adminName) { this.adminName = adminName; }
@@ -749,6 +846,8 @@ public class RevenueSummaryService {
         long totalOrders;
         long validOrders;
         long successfulOrders;
+        long specialOrders;
+        BigDecimal specialAmount = BigDecimal.ZERO;
         long standaloneOrders;
         long batchOrders;
         long copyOrders;
@@ -760,6 +859,7 @@ public class RevenueSummaryService {
         final Map<String, Long> countryOrders = new LinkedHashMap<>();
         BigDecimal originalAmount = BigDecimal.ZERO;
         BigDecimal syncedAmount = BigDecimal.ZERO;
+        BigDecimal syncedSpecialAmount = BigDecimal.ZERO;
         BigDecimal batchSiteAmount = BigDecimal.ZERO;
         BigDecimal syncedBatchSiteAmount = BigDecimal.ZERO;
         boolean commissionEligible;

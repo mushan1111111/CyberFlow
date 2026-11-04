@@ -24,6 +24,12 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Result<Void> handleUploadTooLarge(org.springframework.web.multipart.MaxUploadSizeExceededException e) {
+        return Result.fail(400, "上传文件过大，单个文件不能超过 10MB");
+    }
+
     @ExceptionHandler(NotificationDeliveryException.class)
     @ResponseStatus(HttpStatus.BAD_GATEWAY)
     public Result<Void> handleNotificationDelivery(NotificationDeliveryException e) {

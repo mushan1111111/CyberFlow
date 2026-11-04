@@ -57,3 +57,23 @@ test('platform risk filter is sent to the backend and reset clears it', async ()
   state.resetFilters()
   assert.equal(state.filters.riskStatus, '')
 })
+
+test('admin order response retains its concrete payment channel through row normalization', async () => {
+  const { state } = await setup({
+    async getOrders() { return { data: { list: [{ id: 1, user_group: 'A', payment_channel: 'fixture-channel' }], total: 1 } } },
+  }, true)
+  await state.fetchData()
+  assert.equal(state.isAdmin.value, true)
+  assert.equal(state.tableData.value[0].payment_channel, 'fixture-channel')
+})
+
+test('merchant number keeps leading zeros and long digits and is sent unchanged as the order search', async () => {
+  const number = '0001234567890123456789'
+  const { state, calls } = await setup()
+  state.filters.orderId = ` ${number} `
+  await state.fetchData()
+  assert.equal(calls.lists[0].orderId, number)
+  const row = normalizeOrder({ id: 808080, user_group: 'A', merchant_order_num: number })
+  assert.equal(row.merchant_order_num, number)
+  assert.equal(row.id, 808080)
+})

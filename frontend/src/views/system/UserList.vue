@@ -173,7 +173,7 @@ const sharedFieldGroups = [
     ['提成', 'performance.commission'], ['分类 / 国家明细', 'performance.breakdown'],
   ].map(([label, value]) => ({ label, value })) },
   { label: '订单', fields: [
-    ['订单号', 'order.id'], ['商品信息 / 图片', 'order.product_info'], ['金额', 'order.amount'],
+    ['商户订单号', 'order.id'], ['商品信息 / 图片', 'order.product_info'], ['金额', 'order.amount'],
     ['币种', 'order.currency'], ['订单站点', 'order.product_host'], ['分类明细', 'order.category'],
     ['建站类型', 'order.site_tag'], ['支付状态', 'order.pay_status'], ['国家 / 地区', 'order.country'],
     ['平台风控 / 有效状态', 'order.fraud_status'], ['收货邮箱', 'order.shipping_email'], ['收货地址', 'order.shipping_address'],

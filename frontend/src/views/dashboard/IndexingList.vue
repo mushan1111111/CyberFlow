@@ -112,7 +112,9 @@
         <el-tab-pane v-if="canViewOrders" label="关联订单" name="orders">
           <div class="order-toolbar"><el-date-picker v-model="orderRange" type="daterange" value-format="YYYY-MM-DD" range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期" /><el-button type="primary" @click="loadOrders(1)">查询</el-button></div>
           <el-table :data="orderRows" v-loading="orderLoading" stripe size="small" empty-text="该站点暂无订单">
-            <el-table-column prop="id" label="订单 ID" width="100" />
+            <el-table-column prop="merchant_order_num" label="商户订单号" min-width="180" show-overflow-tooltip>
+              <template #default="{ row }">{{ row.merchant_order_num || '未获取' }}</template>
+            </el-table-column>
             <el-table-column prop="amount" label="金额" width="100" />
             <el-table-column prop="currency" label="币种" width="75" />
             <el-table-column prop="pay_status_text" label="状态" width="90" />
@@ -141,6 +143,7 @@ import { clearAllSites, exportSiteIndexes, getOrdersByDomain, getSiteIndexes, ge
 import { useUserStore } from '@/store/user'
 import { useSiteGroups } from '@/composables/useSiteGroups'
 import { formatSiteCategories } from '@/utils/sitePresentation'
+import { CHART_FONT_FAMILY } from '@/utils/chartFont'
 
 use([CanvasRenderer, LineChart, GridComponent, LegendComponent, TooltipComponent])
 const route = useRoute()
@@ -301,6 +304,7 @@ function normalizeDomain(value) {
   return String(value || '').replace(/^https?:\/\//i, '').replace(/\/.*$/, '')
 }
 const indexChartOption = computed(() => ({
+  textStyle: { fontFamily: CHART_FONT_FAMILY },
   tooltip: { trigger: 'axis' },
   legend: { data: ['Google 收录', '商品数'] },
   grid: { left: 16, right:18, top: 42, bottom: 12, containLabel: true },

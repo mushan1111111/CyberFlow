@@ -46,6 +46,10 @@ class FakeConnection:
     def cursor(self):
         return self.fake_cursor
 
+    async def begin(self): pass
+    async def commit(self): pass
+    async def rollback(self): pass
+
 
 class FakePool:
     def __init__(self, cursor):
@@ -62,7 +66,7 @@ class RetiredSiteOrdersTest(unittest.TestCase):
         consumer.repo = type("Repository", (), {"pool": FakePool(cursor)})()
 
         saved = asyncio.run(consumer._save_orders([{
-            "id": 31, "product_host": "www.retired.example", "amount": 10,
+            "id": 31, "orderSn":"merchant-31", "product_host": "www.retired.example", "amount": 10,
         }], "B"))
 
         self.assertEqual(1, saved)

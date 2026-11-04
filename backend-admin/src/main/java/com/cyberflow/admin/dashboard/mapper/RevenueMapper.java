@@ -10,6 +10,69 @@ import java.util.Map;
 /** Raw aggregates used by the revenue and commission report. */
 @Mapper
 public interface RevenueMapper {
+    @Select("SELECT DISTINCT payment_channel FROM orders WHERE payment_channel <> '' ORDER BY payment_channel")
+    List<String> paymentChannels();
+
+    @Select({"<script>",
+            "SELECT admin_name, user_group, COUNT(*) AS special_orders FROM special_channel_orders",
+            "WHERE (#{userGroup} IS NULL OR user_group = #{userGroup})",
+            "AND (#{ownerName} IS NULL OR FIND_IN_SET(admin_name, #{ownerName}) &gt; 0",
+            "<if test='teacherSuffixes != null and !teacherSuffixes.isEmpty()'> OR",
+            "<foreach collection='teacherSuffixes' item='suffix' separator=' OR '>admin_name LIKE CONCAT('%', #{suffix})</foreach>",
+            "</if>)",
+            "AND submitted_at &gt;= CONCAT(#{startDate}, ' 00:00:00')",
+            "AND submitted_at &lt; DATE_ADD(#{endDate}, INTERVAL 1 DAY)",
+            "AND NOT EXISTS (SELECT 1 FROM orders synced WHERE synced.platform_order_num COLLATE utf8mb4_bin=special_channel_orders.order_key COLLATE utf8mb4_bin",
+            "AND synced.user_group COLLATE utf8mb4_unicode_ci=special_channel_orders.user_group COLLATE utf8mb4_unicode_ci)",
+            "GROUP BY admin_name, user_group", "</script>"})
+    List<Map<String, Object>> specialChannelStats(@Param("userGroup") String userGroup,
+                                                @Param("ownerName") String ownerName,
+                                                @Param("teacherSuffixes") List<String> teacherSuffixes,
+                                                @Param("startDate") String startDate,
+                                                @Param("endDate") String endDate);
+
+    // Classify an entire existing dedupe identity as special if any member has a
+    // configured channel. This prevents a bridge/duplicate row being paid twice.
+    // CASE/CONCAT fallback keys can have collation derivation NONE, including
+    // when both operands report utf8mb4_bin. Compare normalized identities as
+    // bytes on both sides of the derived-table join; do not rely on coercion.
+    String CHANNEL_IDENTITY_SQL = "CAST(" + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " AS BINARY)";
+    String CHANNEL_AGGREGATES_SQL = "COUNT(DISTINCT " + CHANNEL_IDENTITY_SQL + ") AS special_orders, "
+            + "COUNT(DISTINCT CASE WHEN pay_status_text='已支付' THEN " + CHANNEL_IDENTITY_SQL + " END) AS paid_orders, "
+            + "COALESCE(SUM(CASE WHEN pay_status_text='已支付' THEN amount ELSE 0 END),0) AS paid_amount, "
+            + "COALESCE(SUM(CASE WHEN pay_status_text='已支付' AND site_tag=1 THEN amount ELSE 0 END),0) AS batch_paid_amount ";
+    String CHANNEL_JOIN_SQL = "FROM orders JOIN (SELECT DISTINCT user_group AS scope_group, "
+            + CHANNEL_IDENTITY_SQL + " AS identity_key FROM orders WHERE payment_channel COLLATE utf8mb4_bin IN "
+            + "<foreach collection='channels' item='channel' open='(' separator=',' close=')'>#{channel}</foreach> "
+            + "AND create_time &gt;= CONCAT(#{startDate},' 00:00:00') AND create_time &lt; DATE_ADD(#{endDate},INTERVAL 1 DAY) "
+            + ") special_identities ON orders.user_group=special_identities.scope_group AND "
+            + CHANNEL_IDENTITY_SQL + "=special_identities.identity_key ";
+    String CHANNEL_SCOPE_SQL = "WHERE (#{userGroup} IS NULL OR user_group=#{userGroup}) "
+            + "AND (#{ownerName} IS NULL OR FIND_IN_SET(admin_name,#{ownerName}) &gt; 0 "
+            + "<if test='teacherSuffixes != null and !teacherSuffixes.isEmpty()'> OR "
+            + "<foreach collection='teacherSuffixes' item='suffix' separator=' OR '>admin_name LIKE CONCAT('%',#{suffix})</foreach></if>) "
+            + "AND create_time &gt;= CONCAT(#{startDate},' 00:00:00') AND create_time &lt; DATE_ADD(#{endDate},INTERVAL 1 DAY) ";
+
+    @Select({"<script>", "SELECT admin_name, user_group,", CHANNEL_AGGREGATES_SQL, CHANNEL_JOIN_SQL,
+            CHANNEL_SCOPE_SQL, "GROUP BY admin_name, user_group", "</script>"})
+    List<Map<String, Object>> adminChannelOrderStats(@Param("userGroup") String userGroup,
+            @Param("ownerName") String ownerName, @Param("teacherSuffixes") List<String> teacherSuffixes,
+            @Param("startDate") String startDate, @Param("endDate") String endDate,
+            @Param("channels") List<String> channels);
+
+    @Select({"<script>", "SELECT user_group,", CHANNEL_AGGREGATES_SQL, CHANNEL_JOIN_SQL,
+            CHANNEL_SCOPE_SQL, "GROUP BY user_group", "</script>"})
+    List<Map<String, Object>> groupChannelOrderStats(@Param("userGroup") String userGroup,
+            @Param("ownerName") String ownerName, @Param("teacherSuffixes") List<String> teacherSuffixes,
+            @Param("startDate") String startDate, @Param("endDate") String endDate,
+            @Param("channels") List<String> channels);
+
+    @Select({"<script>", "SELECT " + OrderMapper.NORMALIZED_PRODUCT_HOST_SQL + " AS product_host,", CHANNEL_AGGREGATES_SQL, CHANNEL_JOIN_SQL,
+            CHANNEL_SCOPE_SQL, "GROUP BY " + OrderMapper.NORMALIZED_PRODUCT_HOST_SQL + "", "</script>"})
+    List<Map<String, Object>> domainChannelOrderStats(@Param("userGroup") String userGroup,
+            @Param("ownerName") String ownerName, @Param("teacherSuffixes") List<String> teacherSuffixes,
+            @Param("startDate") String startDate, @Param("endDate") String endDate,
+            @Param("channels") List<String> channels);
 
     String ORDER_CATEGORIES_JOIN_SQL = " LEFT JOIN site_info s ON " +
             "LOWER(CASE WHEN LEFT(TRIM(s.site_domain), 4) = 'www.' " +
@@ -23,10 +86,10 @@ public interface RevenueMapper {
 
     /** Active sites plus retired sites whose domain has not been reactivated. */
     String HISTORICAL_SITES_SQL = "(SELECT site_domain, admin_name, user_group, site_tag, " +
-            "CAST(cat_names AS CHAR CHARACTER SET utf8mb4) AS cat_names, " +
+            "CONVERT(cat_names USING utf8mb4) AS cat_names, " +
             "product_category, domain_applied_at, created_at FROM site_info " +
             "UNION ALL SELECT r.site_domain, r.admin_name, r.user_group, r.site_tag, " +
-            "CAST(r.cat_names AS CHAR CHARACTER SET utf8mb4), " +
+            "CONVERT(r.cat_names USING utf8mb4), " +
             "r.product_category, r.domain_applied_at, r.created_at " +
             "FROM retired_site_info r WHERE NOT EXISTS (SELECT 1 FROM site_info current_site " +
             "WHERE LOWER(CASE WHEN LEFT(TRIM(current_site.site_domain), 4) = 'www.' " +
@@ -108,7 +171,7 @@ public interface RevenueMapper {
     @Select({"<script>",
             "SELECT s.admin_name, s.user_group, COUNT(*) AS site_count, SUM(s.site_tag = 1) AS batch_site_count,",
             "COUNT(valid_sites.product_host) AS valid_ordered_site_count",
-            "FROM " + HISTORICAL_SITES_SQL + " s LEFT JOIN (",
+            "FROM site_info s LEFT JOIN (",
             "SELECT DISTINCT " + OrderMapper.NORMALIZED_PRODUCT_HOST_SQL + " AS product_host FROM orders",
             "WHERE " + OrderStatusSql.VALID_SQL + " AND TRIM(COALESCE(product_host, '')) &lt;&gt; ''",
             "<if test='startDate != null and startDate != &quot;&quot;'> AND create_time &gt;= CONCAT(#{startDate}, ' 00:00:00')</if>",

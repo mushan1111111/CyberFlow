@@ -37,6 +37,35 @@
       </el-form>
     </DataPanel>
 
+    <DataPanel class="config-section" title="特殊通道结算与组别排除">
+      <el-form :model="form" label-width="150px" class="config-form">
+        <el-form-item label="排除组别">
+          <el-select v-model="form.excludedUserGroups" :disabled="!canEditConfig" multiple filterable allow-create default-first-option placeholder="输入组别后按回车添加" class="full-width">
+            <el-option v-for="group in form.excludedUserGroups" :key="group" :label="group" :value="group" />
+          </el-select>
+          <div class="help-text">精确匹配组名。排除组别的订单、站点与特殊通道金额不参与列表、导出及统计；原始数据保留，移除排除项后恢复展示。AB 与 A、B 是不同组。</div>
+        </el-form-item>
+        <el-form-item v-if="isAdmin" label="特殊通道">
+          <el-select v-model="form.specialChannels" :disabled="!canEditConfig" multiple filterable allow-create default-first-option placeholder="选择通道或输入完整名称" class="full-width">
+            <el-option v-for="channel in channelOptions" :key="channel" :label="channel" :value="channel" />
+          </el-select>
+          <div class="help-text">与订单的 paymentChannel 精确匹配。命中后按去重订单数计价，支付成功和失败订单均计入；同一去重订单不重复计入普通成交金额。</div>
+        </el-form-item>
+        <el-form-item label="每笔订单金额">
+          <el-input-number v-model="form.specialChannelOrderAmount" :disabled="!canEditConfig" :min="0" :max="1000000" :precision="2" :step="10" />
+          <div class="help-text">单位：美元 / 去重订单，默认每笔 30 美元，不再折算 50% 成功率。修改后按新金额重新核算。</div>
+        </el-form-item>
+        <el-form-item label="结算方式">
+          <el-select v-model="form.specialChannelSettlementMode" :disabled="!canEditConfig" class="full-width">
+            <el-option label="回款前计入（当前方式）" value="BEFORE_RECOVERY" />
+            <el-option label="回款后计入" value="AFTER_RECOVERY" />
+          </el-select>
+          <div class="help-text">特殊通道成功金额 = 去重订单数 × {{ number(form.specialChannelOrderAmount) }} 美元。</div>
+          <div class="help-text">{{ form.specialChannelSettlementMode === 'AFTER_RECOVERY' ? '回款后成功金额 = 普通成功金额 × 回款系数 + 特殊通道成功金额' : '回款后成功金额 =（普通成功金额 + 特殊通道成功金额）× 回款系数' }}。按回款后金额换算人民币并计算提成，实习生同步和组长提成采用同一规则。</div>
+        </el-form-item>
+      </el-form>
+    </DataPanel>
+
     <DataPanel class="config-section" title="人员相关">
       <el-form :model="form" label-width="150px" class="config-form">
         <el-form-item label="组长配置">
@@ -74,17 +103,20 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/store/user'
-import { getRevenueConfig, updateRevenueConfig } from '@/api/crawler'
+import { getRevenueConfig, updateRevenueConfig, getRevenueChannels } from '@/api/crawler'
 
 const userStore = useUserStore()
+const isAdmin = computed(() => (userStore.userInfo?.roles || []).some(role => String(role).toUpperCase() === 'ROLE_ADMIN'))
 const canEditConfig = computed(() => userStore.hasPermission('crawler:revenue:update'))
 const saving = ref(false)
+const availableChannels = ref([])
+const channelOptions = computed(() => [...new Set([...availableChannels.value, ...form.specialChannels])])
 const leaderConfigText = ref('{}')
 const teacherMapText = ref('{}')
 const userMergeMapText = ref('{}')
 const departedEmployees = ref([])
 const savedSnapshot = ref('')
-const form = reactive({ exchangeRate: 6.73, rateFactor: 0.42 })
+const form = reactive({ exchangeRate: 6.73, rateFactor: 0.42, excludedUserGroups: ['AB', 'C', 'D'], specialChannelOrderAmount: 30, specialChannels: [], specialChannelSettlementMode: 'BEFORE_RECOVERY' })
 const hasChanges = computed(() => savedSnapshot.value !== snapshot())
 
 function snapshot() {
@@ -107,6 +139,11 @@ async function loadConfig() {
   const response = await getRevenueConfig()
   form.exchangeRate = Number(response.data?.exchangeRate ?? 6.73)
   form.rateFactor = Number(response.data?.rateFactor ?? 0.42)
+  form.excludedUserGroups = response.data?.excludedUserGroups || ['AB', 'C', 'D']
+  form.specialChannelOrderAmount = Number(response.data?.specialChannelOrderAmount ?? 30)
+  form.specialChannels = response.data?.specialChannels || []
+  try { availableChannels.value = isAdmin.value ? (await getRevenueChannels()).data || [] : [] } catch { availableChannels.value = [] }
+  form.specialChannelSettlementMode = response.data?.specialChannelSettlementMode || 'BEFORE_RECOVERY'
   leaderConfigText.value = JSON.stringify(response.data?.leaderConfig || {}, null, 2)
   teacherMapText.value = JSON.stringify(response.data?.teacherMap || {}, null, 2)
   userMergeMapText.value = JSON.stringify(response.data?.userMergeMap || {}, null, 2)
@@ -142,6 +179,19 @@ function parseObject(text, label) {
 }
 
 function buildPayload() {
+  if (form.specialChannelOrderAmount === null || form.specialChannelOrderAmount === undefined
+      || !Number.isFinite(Number(form.specialChannelOrderAmount)) || Number(form.specialChannelOrderAmount) < 0
+      || Number(form.specialChannelOrderAmount) > 1000000
+      || Math.abs(Number(form.specialChannelOrderAmount) * 100 - Math.round(Number(form.specialChannelOrderAmount) * 100)) > 1e-6) {
+    throw new Error('特殊通道每笔成功金额须在 0 到 1000000 之间，最多两位小数')
+  }
+  if (!['BEFORE_RECOVERY', 'AFTER_RECOVERY'].includes(form.specialChannelSettlementMode)) throw new Error('请选择有效的特殊通道结算方式')
+  const excludedUserGroups = form.excludedUserGroups.map(group => group.trim())
+  if (excludedUserGroups.length > 100 || excludedUserGroups.some(group => !/^[\p{L}\p{N}_-]{1,32}$/u.test(group))
+      || new Set(excludedUserGroups).size !== excludedUserGroups.length) throw new Error('排除组别不能为空、重复或包含无效字符')
+  const specialChannels = form.specialChannels.map(channel => channel.trim())
+  if (specialChannels.length > 100 || specialChannels.some(channel => !channel || channel.length > 100)
+      || new Set(specialChannels).size !== specialChannels.length) throw new Error('特殊通道不能为空、重复或超过 100 字符')
   const numeric = [form.exchangeRate, form.rateFactor]
   if (numeric.some(value => !Number.isFinite(Number(value)) || Number(value) < 0)
       || Number(form.exchangeRate) <= 0
@@ -156,6 +206,10 @@ function buildPayload() {
   return {
     exchangeRate: Number(form.exchangeRate),
     rateFactor: Number(form.rateFactor),
+    excludedUserGroups,
+    ...(isAdmin.value ? { specialChannels } : {}),
+    specialChannelOrderAmount: Number(form.specialChannelOrderAmount),
+    specialChannelSettlementMode: form.specialChannelSettlementMode,
     leaderConfig: parseObject(leaderConfigText.value, '组长配置'),
     teacherMap: parseObject(teacherMapText.value, '导师后缀映射'),
     userMergeMap: parseObject(userMergeMapText.value, '多账号合并'),

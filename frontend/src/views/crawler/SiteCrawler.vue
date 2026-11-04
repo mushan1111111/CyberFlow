@@ -98,6 +98,11 @@
 
           <template v-if="canUseOrder">
             <div class="section-title order-title"><strong>订单同步</strong><span>按分组维护支付平台连接</span></div>
+            <div class="config-grid">
+              <el-form-item label="补充支付通道"><el-switch v-model="form.orderStrategy.enrichPaymentChannel" :disabled="!canEditOrderConfig" /></el-form-item>
+              <el-form-item label="通道 Admin API 地址"><el-input v-model="form.orderStrategy.channelApiBaseUrl" :disabled="!canEditOrderConfig" placeholder="留空复用站点 Admin API 地址" /></el-form-item>
+            </div>
+            <el-alert title="订单仍由各组支付平台同步；Admin API 复用站点账号自动登录，仅按域名和商户订单号补充通道，不新增或替换订单。" type="info" :closable="false" />
             <el-empty v-if="!siteGroups.length" :image-size="52" description="暂无站点分组" />
             <div v-else class="payment-grid">
               <section v-for="item in siteGroups" :key="item.user_group" class="payment-panel">
@@ -111,7 +116,7 @@
               </section>
             </div>
             <div class="order-strategy">
-              <el-form-item label="初始订单 ID"><el-input v-model="form.orderStrategy.initialOrderId" :disabled="!canEditOrderConfig" /></el-form-item>
+              <el-form-item label="订单标识"><span>商户订单号；按时间增量同步，首次建立历史基线</span></el-form-item>
               <el-form-item label="分页大小"><el-input-number v-model="form.orderStrategy.pageSize" :disabled="!canEditOrderConfig" :min="20" :max="500" :step="20" /></el-form-item>
               <el-form-item label="排除卡号"><el-input v-model="excludedCardsText" :disabled="!canEditOrderConfig" type="textarea" :rows="3" placeholder="每行一个卡号" /></el-form-item>
             </div>
@@ -165,7 +170,7 @@ const form = reactive({
   adminApi: { baseUrl: '', username: '', password: '', verifySsl: true },
   siteStrategy: { skipSiteCheck: true, fetchAdminLoginUrl: false, filterBuiltOnly: false, pageSize: 100 },
   paymentApis: {},
-  orderStrategy: { initialOrderId: '0', pageSize: 100, filterCardNumberExclude: [] },
+  orderStrategy: { enrichPaymentChannel: true, channelApiBaseUrl: 'http://216.152.147.6', initialOrderId: '0', pageSize: 100, filterCardNumberExclude: [] },
 })
 const configSnapshot = () => JSON.stringify({ form, excludedCardsText: excludedCardsText.value })
 const configDirty = computed(() => !!savedSnapshot.value && savedSnapshot.value !== configSnapshot())
