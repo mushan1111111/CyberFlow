@@ -1,0 +1,78 @@
+{
+  "capturedAt": "2026-10-26T17:53:52.360Z",
+  "base": "http://localhost:5173",
+  "viewport": {
+    "width": [
+      1440,
+      900,
+      640
+    ],
+    "height": 1000
+  },
+  "account": "admin",
+  "results": [
+    {
+      "page": "new-site",
+      "route": "/new-site",
+      "width": 1440,
+      "file": "new-site-1440.jpg",
+      "size": 50651
+    },
+    {
+      "page": "new-site",
+      "route": "/new-site",
+      "width": 900,
+      "file": "new-site-900.jpg",
+      "size": 34882
+    },
+    {
+      "page": "new-site",
+      "route": "/new-site",
+      "width": 640,
+      "file": "new-site-640.jpg",
+      "size": 30153
+    },
+    {
+      "page": "site-config",
+      "route": "/crawler/site-config",
+      "width": 1440,
+      "file": "site-config-1440.jpg",
+      "size": 104613
+    },
+    {
+      "page": "site-config",
+      "route": "/crawler/site-config",
+      "width": 900,
+      "file": "site-config-900.jpg",
+      "size": 72120
+    },
+    {
+      "page": "site-config",
+      "route": "/crawler/site-config",
+      "width": 640,
+      "file": "site-config-640.jpg",
+      "size": 59403
+    },
+    {
+      "page": "notification",
+      "route": "/system/notification",
+      "width": 1440,
+      "file": "notification-1440.jpg",
+      "size": 50405
+    },
+    {
+      "page": "notification",
+      "route": "/system/notification",
+      "width": 900,
+      "file": "notification-900.jpg",
+      "size": 29657
+    },
+    {
+      "page": "notification",
+      "route": "/system/notification",
+      "width": 640,
+      "file": "notification-640.jpg",
+      "size": 25217
+    }
+  ]
+}

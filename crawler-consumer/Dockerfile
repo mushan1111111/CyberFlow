@@ -2,8 +2,15 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-# Use TLS and retry transient proxy/CDN failures when fetching Debian packages.
-RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources \
+# Use a local HTTPS mirror for both Debian packages and security updates.
+# Override the mirror URLs with --build-arg when building outside China.
+ARG DEBIAN_MIRROR=https://mirrors.tuna.tsinghua.edu.cn/debian
+ARG DEBIAN_SECURITY_MIRROR=https://mirrors.tuna.tsinghua.edu.cn/debian-security
+RUN sed -E -i \
+        -e "s#https?://deb\.debian\.org/debian-security/?([[:space:]]|$)#${DEBIAN_SECURITY_MIRROR}\1#g" \
+        -e "s#https?://security\.debian\.org/debian-security/?([[:space:]]|$)#${DEBIAN_SECURITY_MIRROR}\1#g" \
+        -e "s#https?://deb\.debian\.org/debian/?([[:space:]]|$)#${DEBIAN_MIRROR}\1#g" \
+        /etc/apt/sources.list.d/debian.sources \
     && printf '%s\n' 'Acquire::Retries "5";' 'Acquire::http::Timeout "30";' 'Acquire::https::Timeout "30";' \
         > /etc/apt/apt.conf.d/80-network-retries \
     && apt-get -o APT::Update::Error-Mode=any update \
@@ -13,8 +20,9 @@ RUN sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.l
 
 # Python deps
 COPY crawler-consumer/requirements.txt .
+ARG PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
 RUN pip install --no-cache-dir -r requirements.txt \
-    --prefer-binary
+    --prefer-binary --index-url "${PIP_INDEX_URL}"
 
 # Consumer code
 COPY crawler-consumer/config.py .

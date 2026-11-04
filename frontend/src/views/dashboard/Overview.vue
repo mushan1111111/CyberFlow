@@ -78,41 +78,46 @@
     <DataPanel
       class="revenue-panel"
       title="收入转化与提成"
-      :description="`按当前统计周期汇总${isAdmin ? '个人绩效、团队提成与月度转化' : '个人绩效与月度转化'}`"
+      :description="`按当前统计周期汇总${isAdmin ? '小组' : '个人'}`"
     >
       <template #actions>
-        <el-button text size="small" :loading="revenueLoading" @click="loadDashboard">刷新统计</el-button>
-        <el-button v-if="isAdmin" size="small" @click="specialChannelDialog = true">上传特殊通道</el-button>
+        <div class="revenue-toolbar">
+          <div class="revenue-toolbar-buttons">
+            <el-button text size="small" :loading="revenueLoading" @click="loadDashboard">刷新统计</el-button>
+            <el-button v-if="isAdmin" size="small" @click="specialChannelDialog = true">上传特殊通道</el-button>
+            <el-tooltip placement="bottom-end" :content="revenueRuleText">
+              <el-button text size="small" :icon="InfoFilled">核算规则</el-button>
+            </el-tooltip>
+          </div>
 
-        <div class="revenue-date-control">
-          <span>订单统计</span>
-          <el-date-picker
-            v-model="revenueDateRange"
-            type="daterange"
-            value-format="YYYY-MM-DD"
-            range-separator="至"
-            start-placeholder="开始日期"
-            end-placeholder="结束日期"
-            class="revenue-date"
-            @change="loadDashboard"
-          />
+          <div class="revenue-toolbar-filters">
+            <div class="revenue-date-control">
+              <span>订单统计</span>
+              <el-date-picker
+                v-model="revenueDateRange"
+                type="daterange"
+                value-format="YYYY-MM-DD"
+                range-separator="至"
+                start-placeholder="开始日期"
+                end-placeholder="结束日期"
+                class="revenue-date"
+                @change="loadDashboard"
+              />
+            </div>
+
+            <div class="revenue-date-control">
+              <span>域名申请月份</span>
+              <el-date-picker
+                v-model="siteCreatedMonth"
+                type="month"
+                value-format="YYYY-MM"
+                placeholder="选择申请月份"
+                class="revenue-month"
+                @change="loadDashboard"
+              />
+            </div>
+          </div>
         </div>
-
-        <div class="revenue-date-control">
-          <span>域名申请月份</span>
-          <el-date-picker
-            v-model="siteCreatedMonth"
-            type="month"
-            value-format="YYYY-MM"
-            placeholder="选择申请月份"
-            class="revenue-month"
-            @change="loadDashboard"
-          />
-        </div>
-
-        <el-tooltip placement="bottom-end" :content="revenueRuleText">
-          <el-button text size="small" :icon="InfoFilled">核算规则</el-button>
-        </el-tooltip>
       </template>
 
       <el-tabs v-model="revenueTab" class="revenue-tabs">
@@ -618,6 +623,47 @@ onMounted(async () => {
   margin-top: 16px;
 }
 
+.revenue-panel :deep(.cf-panel__header) {
+  align-items: stretch;
+  flex-direction: column;
+}
+
+.revenue-panel :deep(.cf-panel__actions) {
+  width: 100%;
+  min-width: 0;
+}
+
+.revenue-toolbar,
+.revenue-toolbar-buttons,
+.revenue-toolbar-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.revenue-toolbar {
+  width: 100%;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.revenue-toolbar-filters {
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.revenue-toolbar-buttons {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.revenue-toolbar-buttons :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+
 .revenue-date-control {
   display: flex;
   align-items: center;
@@ -631,12 +677,16 @@ onMounted(async () => {
   white-space: nowrap;
 }
 
-.revenue-date {
+.revenue-date-control :deep(.revenue-date.el-range-editor) {
   width: 236px;
+  min-width: 0;
+  flex: 0 0 236px;
 }
 
-.revenue-month {
+.revenue-date-control :deep(.revenue-month.el-date-editor) {
   width: 150px;
+  min-width: 0;
+  flex: 0 0 150px;
 }
 
 .revenue-tabs {
@@ -792,9 +842,14 @@ onMounted(async () => {
     flex-direction: column;
   }
 
-  .revenue-date,
-  .revenue-month {
+  .revenue-toolbar-filters {
     width: 100%;
+  }
+
+  .revenue-date-control :deep(.revenue-date.el-range-editor),
+  .revenue-date-control :deep(.revenue-month.el-date-editor) {
+    width: 100%;
+    flex: 0 1 100%;
   }
 }
 @media (min-width: 561px) and (max-width: 900px) {

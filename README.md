@@ -17,6 +17,16 @@ docker compose ps
 
 Compose 会启动 MySQL、RabbitMQ、Redis、管理后端和爬虫消费者，并通过一次性的 `db-migrate` 服务执行尚未应用的 SQL 迁移。首次启动时，MySQL 会使用 `script/init_all_databases.sql` 初始化数据库。迁移记录保存在 `cyberflow.schema_migrations`；迁移失败时，后端和消费者不会启动。
 
+爬虫镜像构建时默认通过清华镜像下载 Debian 软件包、安全更新和 Python 依赖，保留 HTTPS、APT 下载重试及软件包签名校验。镜像配置参考[清华 Debian 镜像说明](https://mirrors.tuna.tsinghua.edu.cn/help/debian/)和[PyPI 镜像说明](https://mirrors.tuna.tsinghua.edu.cn/help/pypi/)。如在海外构建，可使用以下命令切回官方源，再执行 `docker compose up -d`：
+
+```bash
+docker compose build \
+  --build-arg DEBIAN_MIRROR=https://deb.debian.org/debian \
+  --build-arg DEBIAN_SECURITY_MIRROR=https://deb.debian.org/debian-security \
+  --build-arg PIP_INDEX_URL=https://pypi.org/simple \
+  crawler-consumer
+```
+
 前端不在 Compose 编排中，需要另开终端运行：
 
 ```bash
