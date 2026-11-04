@@ -10,12 +10,6 @@ from test_admin_api_http import Client, Response
 
 
 class OrderChannelCrawlerTest(unittest.IsolatedAsyncioTestCase):
-    async def test_completed_number_backfill_is_not_repeated_for_unmatchable_old_rows(self):
-        consumer = OrderConsumer.__new__(OrderConsumer)
-        consumer.repo = SimpleNamespace(get_cursor=AsyncMock(return_value="done"),
-            pool=SimpleNamespace(acquire=Mock(side_effect=AssertionError("unnecessary historical scan"))))
-        self.assertFalse(await consumer._needs_order_number_backfill("A"))
-
     async def test_login_and_match_domain_plus_merchant_number_skipping_conflicting_channels(self):
         rows = [
             {"domain":"www.shop.example","shop_order_num":"001","paymentChannel":"mutiwp","platform_order_num":"p1"},
@@ -99,17 +93,17 @@ class OrderChannelCrawlerTest(unittest.IsolatedAsyncioTestCase):
     async def test_secondary_api_failure_does_not_fail_successful_primary_sync_or_cursor(self):
         consumer = OrderConsumer.__new__(OrderConsumer)
         consumer.repo = AsyncMock()
+        consumer.repo.get_cursor.return_value = "2026-11-03 12:00:00"
         consumer._save_orders = AsyncMock(return_value=1)
-        consumer._needs_order_number_backfill = AsyncMock(return_value=False)
-        consumer._save_order_numbers = AsyncMock()
         consumer._enrich_order_channels = AsyncMock(side_effect=AdminApiError("接口不可用"))
         consumer._publish_result = Mock()
         rows=[{"id":10}]
-        crawler=SimpleNamespace(page_size=100,order_number_rows={10:"001"},run=AsyncMock(return_value=(rows,"10")))
+        crawler=SimpleNamespace(page_size=100,time_watermark="2026-11-03 12:01:00",run=AsyncMock(return_value=(rows,"10")))
         with patch("consumers.order_consumer.AsyncOrderCrawler",return_value=crawler):
             await consumer.process({"task_id":"fixture","payload":{"user_group":"A", "platform":{
                 "baseUrl":"https://payment.example","account":"account","password":"password"},
                 "strategy":{"enrichPaymentChannel":True}}})
         consumer._save_orders.assert_awaited_once_with(rows,"A")
-        consumer.repo.update_cursor.assert_awaited_once_with("order_crawler_A","10")
+        self.assertEqual([("order_crawler_A","10"),("order_merchant_time_A","2026-11-03 12:01:00")],
+                         [call.args for call in consumer.repo.update_cursor.await_args_list])
         self.assertEqual("success",consumer._publish_result.call_args.args[1])

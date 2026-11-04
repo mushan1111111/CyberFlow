@@ -244,7 +244,7 @@ CREATE TABLE IF NOT EXISTS order_fraud_reviews (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS orders (
-    id                  BIGINT NOT NULL,
+    id                  BIGINT NOT NULL AUTO_INCREMENT,
     amount              DECIMAL(10, 2),
     currency            VARCHAR(10),
     create_time         DATETIME,
@@ -260,6 +260,7 @@ CREATE TABLE IF NOT EXISTS orders (
     dedupe_key           CHAR(64),
     payment_channel      VARCHAR(100) NOT NULL DEFAULT '',
     merchant_order_num   VARCHAR(128) NOT NULL DEFAULT '',
+    merchant_identity_key BINARY(32) NULL,
     platform_order_num   VARCHAR(128) NOT NULL DEFAULT '',
     admin_name          VARCHAR(100),
     user_group          VARCHAR(32) NOT NULL,
@@ -268,6 +269,8 @@ CREATE TABLE IF NOT EXISTS orders (
     site_tag            TINYINT NOT NULL DEFAULT 0,
     product_info        JSON,
     PRIMARY KEY (user_group, id),
+    INDEX idx_order_local_id (id),
+    UNIQUE KEY uk_order_merchant_identity (user_group,merchant_identity_key),
     INDEX idx_create_time (create_time),
     INDEX idx_product_host (product_host),
     INDEX idx_order_user_group (user_group),

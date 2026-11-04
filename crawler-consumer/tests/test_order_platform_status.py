@@ -56,6 +56,7 @@ class OrderPlatformStatusTest(unittest.IsolatedAsyncioTestCase):
             repo = SimpleNamespace(**{name: AsyncMock() for name in (
                 'connect', 'reset_task_log', 'wait_for_task_control', 'update_task_status',
                 'update_task_progress', 'update_cursor', 'close')})
+            repo.get_cursor = AsyncMock(return_value='2026-11-03 12:00:00')
             repo.pool = SimpleNamespace(acquire=Mock(side_effect=AssertionError('unexpected historical database scan')))
             consumer = OrderConsumer.__new__(OrderConsumer)
             consumer.repo = repo
@@ -63,23 +64,26 @@ class OrderPlatformStatusTest(unittest.IsolatedAsyncioTestCase):
             consumer._save_orders = AsyncMock(return_value=len(records))
             consumer._publish_result = Mock()
             cursor = '151' if records else '150'
-            crawler = SimpleNamespace(page_size=100, run=AsyncMock(return_value=(records, cursor)))
-            with patch('consumers.order_consumer.AsyncOrderCrawler', return_value=crawler):
+            crawler = SimpleNamespace(page_size=100,time_watermark='2026-11-03 12:01:00',run=AsyncMock(return_value=(records, cursor)))
+            with patch('consumers.order_consumer.AsyncOrderCrawler', return_value=crawler) as factory:
                 await consumer.process({'task_id': 'fixture-task', 'payload': {
                     'user_group': 'A', 'cursor': {'max_order_id': '150'},
                     'platform': {'baseUrl': 'https://fixture.test', 'account': 'fixture', 'password': 'password'},
                 }})
             crawler.run.assert_awaited_once_with('fixture', 'password', '150')
+            self.assertTrue(factory.call_args.kwargs['merchant_identity'])
+            self.assertEqual('2026-11-03 12:00:00',factory.call_args.kwargs['since_time'])
             consumer._save_orders.assert_awaited_once_with(records, 'A')
             repo.pool.acquire.assert_not_called()
-            repo.update_cursor.assert_awaited_once_with('order_crawler_A', cursor)
+            self.assertEqual([('order_crawler_A',cursor),('order_merchant_time_A','2026-11-03 12:01:00')],
+                             [call.args for call in repo.update_cursor.await_args_list])
             self.assertEqual(len(records), repo.update_task_status.await_args_list[-1].kwargs['rows_affected'])
 
     async def test_new_orders_store_both_platform_flags(self):
         cursor = FakeCursor(('alice', 'A', '', '', 0))
         consumer = OrderConsumer.__new__(OrderConsumer)
         consumer.repo = type('Repository', (), {'pool': FakePool(cursor)})()
-        await consumer._save_orders([{'id': 1, 'product_host': 'shop.test', 'is_fraud': '0', 'is_alarm': '10009', 'is_valid': 0}], 'A')
+        await consumer._save_orders([{'id': 1, 'orderSn':'merchant-1', 'product_host': 'shop.test', 'is_fraud': '0', 'is_alarm': '10009', 'is_valid': 0}], 'A')
         sql, params = next((sql, params) for sql, params in cursor.queries if 'INSERT INTO orders' in sql)
         self.assertIn('is_fraud=COALESCE(VALUES(is_fraud), is_fraud)', sql)
         self.assertEqual(1, params[-1])

@@ -31,7 +31,7 @@ public final class SharedDataFields {
     );
 
     private static final Map<String, Set<String>> ORDER = fields(
-            entry("order.id", "id"),
+            entry("order.id", "id", "merchant_order_num"),
             entry("order.product_info", "product_info"),
             entry("order.amount", "amount"),
             entry("order.currency", "currency"),

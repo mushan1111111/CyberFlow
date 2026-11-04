@@ -23,17 +23,22 @@ class ExcludedGroupQueriesDatabaseTest {
             Object id;
             String group;
             String channel;
+            String merchant;
+            String domain;
             try (var sql = session.getConnection().createStatement();
-                 var rows = sql.executeQuery("SELECT id,user_group,payment_channel FROM orders WHERE payment_channel<>'' LIMIT 1")) {
+                 var rows = sql.executeQuery("SELECT id,user_group,payment_channel,merchant_order_num,product_host FROM orders "
+                         + "WHERE payment_channel<>'' AND merchant_order_num<>'' ORDER BY create_time DESC LIMIT 1")) {
                 org.junit.jupiter.api.Assumptions.assumeTrue(rows.next(), "No enriched order available");
                 id = rows.getObject(1); group = rows.getString(2); channel = rows.getString(3);
+                merchant = rows.getString(4); domain = rows.getString(5);
             }
             var rows = session.getMapper(OrderMapper.class).listOrdersFiltered(
-                    String.valueOf(id),null,group,null,null,null,null,null,null,null,0,100,null,null);
+                    merchant,null,group,domain,null,null,null,null,null,null,0,100,null,null);
             var row = rows.stream().filter(item -> String.valueOf(id).equals(String.valueOf(item.get("id"))))
                     .findFirst().orElseThrow();
             assertTrue(row.containsKey("payment_channel"), "Order list SQL must select the stored payment channel");
             assertTrue(java.util.Objects.equals(channel,row.get("payment_channel")), "Returned channel must match stored value");
+            assertEquals(merchant,row.get("merchant_order_num"));
             session.rollback();
         }
     }

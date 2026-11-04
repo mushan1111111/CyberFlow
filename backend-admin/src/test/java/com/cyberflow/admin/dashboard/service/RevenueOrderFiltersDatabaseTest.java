@@ -68,7 +68,8 @@ class RevenueOrderFiltersDatabaseTest {
                         "create_time DATETIME, product_host VARCHAR(255), pay_status_text VARCHAR(50), " +
                         "customer_ip_country VARCHAR(100), shipping_email VARCHAR(255), shipping_address JSON, " +
                         "admin_name VARCHAR(100), user_group VARCHAR(32), theme_name VARCHAR(100), " +
-                        "product_category VARCHAR(100), site_tag INT, product_info JSON, is_valid INT, is_fraud INT DEFAULT 0, dedupe_key VARCHAR(64)) " +
+                        "product_category VARCHAR(100), site_tag INT, product_info JSON, is_valid INT, is_fraud INT DEFAULT 0, dedupe_key VARCHAR(64), " +
+                        "payment_channel VARCHAR(100) DEFAULT '', merchant_order_num VARCHAR(128) DEFAULT '') " +
                         "CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci");
                 sql.executeUpdate("INSERT INTO site_info VALUES " +
                         "('live.test','alice','A',1,JSON_ARRAY('家居','家居','户外'),NULL,'2026-09-15','2026-10-01')," +
@@ -92,6 +93,43 @@ class RevenueOrderFiltersDatabaseTest {
             throw error;
         }
         return fixture;
+    }
+
+    @Test
+    void resettingOrderSyncAlsoRemovesMerchantTimeCursorAndPreservesChannelCacheCursor() throws Exception {
+        try (var fixture = fixture()) {
+            try (var sql = fixture.session().getConnection().createStatement()) {
+                sql.execute("CREATE TABLE crawl_cursor (cursor_key VARCHAR(100) PRIMARY KEY,cursor_value VARCHAR(255))");
+                sql.executeUpdate("INSERT INTO crawl_cursor VALUES ('order_crawler_A','999'),"
+                    + "('order_merchant_time_A','2026-11-04 12:00:00'),('order_channel_api_fixture','2026-11-04 12:00:00')");
+            }
+            assertEquals(2,fixture.getMapper(OrderMapper.class).resetOrderCursors());
+            try (var sql = fixture.session().getConnection().createStatement();var rows=sql.executeQuery("SELECT cursor_key FROM crawl_cursor")) {
+                assertTrue(rows.next());
+                assertEquals("order_channel_api_fixture",rows.getString(1));
+                assertFalse(rows.next());
+            }
+        }
+    }
+
+    @Test
+    void merchantNumberIsReturnedAndFiltersRowsCountsAndSummaryWithoutInternalIdFallback() throws Exception {
+        try (var fixture = fixture()) {
+            try (var sql = fixture.session().getConnection().createStatement()) {
+                sql.executeUpdate("UPDATE orders SET id=808080,merchant_order_num='0001234567890123456789' WHERE id=1 AND user_group='A'");
+            }
+            var orders = fixture.getMapper(OrderMapper.class);
+            String number = "0001234567890123456789";
+            var rows = orders.listOrdersFiltered(number,null,"A",null,null,null,null,null,null,null,0,20,null,null);
+            assertEquals(1,rows.size());
+            assertEquals(number,rows.get(0).get("merchant_order_num"));
+            assertEquals(808080L,((Number)rows.get(0).get("id")).longValue());
+            assertEquals(1L,orders.countOrdersFiltered(number,null,"A",null,null,null,null,null,null,null,null,null));
+            var summary = orders.summarizeOrdersFiltered(number,null,"A",null,null,null,null,null,null,null,null,null);
+            assertEquals(1L,((Number)summary.get("total_count")).longValue());
+            assertEquals(new BigDecimal("10.00"),summary.get("total_amount"));
+            assertEquals(0L,orders.countOrdersFiltered("808080",null,"A",null,null,null,null,null,null,null,null,null));
+        }
     }
 
     @Test

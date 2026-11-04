@@ -116,7 +116,7 @@
               </section>
             </div>
             <div class="order-strategy">
-              <el-form-item label="初始订单 ID"><el-input v-model="form.orderStrategy.initialOrderId" :disabled="!canEditOrderConfig" /></el-form-item>
+              <el-form-item label="订单标识"><span>商户订单号；按时间增量同步，首次建立历史基线</span></el-form-item>
               <el-form-item label="分页大小"><el-input-number v-model="form.orderStrategy.pageSize" :disabled="!canEditOrderConfig" :min="20" :max="500" :step="20" /></el-form-item>
               <el-form-item label="排除卡号"><el-input v-model="excludedCardsText" :disabled="!canEditOrderConfig" type="textarea" :rows="3" placeholder="每行一个卡号" /></el-form-item>
             </div>
