@@ -32,7 +32,6 @@
           <el-radio-button value="site_index">收录（{{ counts.site_index || 0 }}）</el-radio-button>
           <el-radio-button value="site_health">健康检查（{{ counts.site_health || 0 }}）</el-radio-button>
           <el-radio-button value="order_crawl">订单（{{ counts.order_crawl || 0 }}）</el-radio-button>
-          <el-radio-button v-if="userStore.hasPermission('dashboard:product:view')" value="product_crawl">商品（{{ counts.product_crawl || 0 }}）</el-radio-button>
         </el-radio-group>
         <div class="filter-fields">
           <el-select v-model="statusFilter" aria-label="任务状态" placeholder="全部状态" clearable style="width: 128px" @change="handleFilterChange">
@@ -61,7 +60,6 @@
           <el-tag v-if="row.type === 'site_crawl'" type="primary">站点爬虫</el-tag>
           <el-tag v-else-if="row.type === 'site_index'" type="success">收录统计</el-tag>
           <el-tag v-else-if="row.type === 'order_crawl'" type="warning">订单爬虫</el-tag>
-          <el-tag v-else-if="row.type === 'product_crawl'">商品爬虫</el-tag>
           <el-tag v-else-if="row.type === 'site_health'" type="danger">健康检查</el-tag>
         </template>
       </el-table-column>

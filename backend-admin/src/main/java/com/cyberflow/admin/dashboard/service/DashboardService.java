@@ -6,12 +6,9 @@ import com.cyberflow.admin.common.DataScopeService;
 import com.cyberflow.admin.common.SharedDataFields;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.ibatis.cursor.Cursor;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -47,10 +44,8 @@ public class DashboardService {
     private final SiteIndexingHistoryMapper indexingMapper;
 
     /** 电商商品数据访问接口 */
-    private final EcommerceProductMapper productMapper;
 
     /** 商品爬虫去重指纹缓存 */
-    private final StringRedisTemplate redisTemplate;
     private final DataScopeService dataScopeService;
 
     /**
@@ -67,7 +62,6 @@ public class DashboardService {
         var overview = new LinkedHashMap<String, Object>();
 
         overview.put("user_group", userGroup == null ? "ALL" : userGroup);
-        overview.put("total_products", productMapper.countProductsByGroup(userGroup, ownerName));
 
         LocalDate businessToday = LocalDate.now(BUSINESS_ZONE);
         LocalDate monthStartDate = businessToday.withDayOfMonth(1);
@@ -311,125 +305,21 @@ public class DashboardService {
      * @param name 商品名称，为 null 或空时不按名称过滤
      * @return 包含 total（总数）和 list（商品列表）的 Map
      */
-    public Map<String, Object> getProducts(int page, int size, List<String> domains,
-                                           List<String> customCategories, List<String> productCategories,
-                                           List<String> productRoles, String name) {
-        String ownerName = ownerName();
-        List<String> domainFilter = normalizeDomainFilter(domains);
-        List<String> customCategoryFilter = normalizeCategoryFilter(customCategories);
-        List<String> productCategoryFilter = normalizeCategoryFilter(productCategories);
-        List<String> productRoleFilter = normalizeProductRoleFilter(productRoles);
-        int offset = (page - 1) * size;
-        long total = productMapper.countProductsFiltered(
-                domainFilter, customCategoryFilter, productCategoryFilter, productRoleFilter, name, ownerName);
-        List<Map<String, Object>> list = productMapper.listProductsFiltered(
-                domainFilter, customCategoryFilter, productCategoryFilter, productRoleFilter, name, ownerName, offset, size);
 
-        var result = new LinkedHashMap<String, Object>();
-        result.put("total", total);
-        result.put("list", list);
-        return result;
-    }
 
     /** Delete selected products and remove only their SKU crawl fingerprints. */
-    @Transactional
-    public Map<String, Object> deleteProducts(List<Long> rawIds) {
-        List<Long> ids = rawIds == null ? List.of() : rawIds.stream()
-                .filter(Objects::nonNull)
-                .filter(id -> id > 0)
-                .distinct()
-                .toList();
-        if (ids.isEmpty()) {
-            throw new IllegalArgumentException("Please select products to delete");
-        }
-        if (ids.size() > 500) {
-            throw new IllegalArgumentException("No more than 500 products can be deleted at once");
-        }
 
-        String ownerName = ownerName();
-        List<Map<String, Object>> products = productMapper.listProductFingerprintsByIds(ids, ownerName);
-        int deletedCount = productMapper.deleteProductsByIds(ids, ownerName);
-        for (Map<String, Object> product : products) {
-            if (!removeProductFingerprint(product)) break;
-        }
-
-        var result = new LinkedHashMap<String, Object>();
-        result.put("deleted_count", deletedCount);
-        return result;
-    }
 
     /** Delete every product matching the current product-list filters. */
-    @Transactional
-    public Map<String, Object> clearProducts(List<String> domains, List<String> customCategories,
-                                             List<String> productCategories, List<String> productRoles, String name) {
-        List<String> domainFilter = normalizeDomainFilter(domains);
-        List<String> customCategoryFilter = normalizeCategoryFilter(customCategories);
-        List<String> productCategoryFilter = normalizeCategoryFilter(productCategories);
-        List<String> productRoleFilter = normalizeProductRoleFilter(productRoles);
-        String ownerName = ownerName();
-        // Consume the fingerprint cursor before issuing DELETE so a million-row
-        // clear never creates a million-element Java List.
-        try (Cursor<Map<String, Object>> products = productMapper.streamProductFingerprintsFiltered(
-                domainFilter, customCategoryFilter, productCategoryFilter, productRoleFilter, name, ownerName)) {
-            for (Map<String, Object> product : products) {
-                if (!removeProductFingerprint(product)) break;
-            }
-        } catch (IOException ex) {
-            throw new IllegalStateException("Unable to finish streaming product fingerprints", ex);
-        }
-        int deletedCount = productMapper.deleteProductsFiltered(
-                domainFilter, customCategoryFilter, productCategoryFilter, productRoleFilter, name, ownerName);
 
-        var result = new LinkedHashMap<String, Object>();
-        result.put("deleted_count", deletedCount);
-        return result;
-    }
 
-    private boolean removeProductFingerprint(Map<String, Object> product) {
-        String sku = Objects.toString(product.get("sku"), "").trim();
-        String domain = Objects.toString(product.get("source_domain"), "").trim();
-        if (sku.isEmpty() || domain.isEmpty()) return true;
-        try {
-            for (String spider : List.of("shopify_crawl_fast", "platform_crawl", "bigcommerce_crawl",
-                    "magento_crawl", "wix_crawl", "ecwid_crawl", "shopline_crawl")) {
-                redisTemplate.opsForSet().remove("scraped_skus:" + spider + ":" + domain, sku);
-            }
-            return true;
-        } catch (RuntimeException ex) {
-            log.warn("Redis fingerprint cleanup unavailable; MySQL operation continues ({})", ex.getClass().getSimpleName());
-            return false;
-        }
-    }
 
-    private List<String> normalizeCategoryFilter(List<String> categories) {
-        if (categories == null) return List.of();
-        return categories.stream()
-                .filter(Objects::nonNull)
-                .map(String::trim)
-                .filter(value -> !value.isEmpty())
-                .distinct()
-                .toList();
-    }
 
-    private List<String> normalizeProductRoleFilter(List<String> roles) {
-        if (roles == null) return List.of();
-        return roles.stream()
-                .filter(Objects::nonNull)
-                .map(value -> value.trim().toLowerCase(Locale.ROOT))
-                .filter(value -> value.equals("main") || value.equals("supplement"))
-                .distinct()
-                .toList();
-    }
 
-    private List<String> normalizeDomainFilter(List<String> domains) {
-        if (domains == null) return List.of();
-        return domains.stream()
-                .filter(Objects::nonNull)
-                .map(String::trim)
-                .filter(value -> !value.isEmpty())
-                .distinct()
-                .toList();
-    }
+
+
+
+
 
     public List<Map<String, Object>> getSiteIndexHistory(String domain) {
         if (domain == null || domain.isBlank()) {
@@ -595,9 +485,7 @@ public class DashboardService {
         charts.put("order_group_summary", orderMapper.summarizeByGroup(ownerName));
 
         charts.put("sites_by_category", siteInfoMapper.countByCategoryForGroup(userGroup, ownerName));
-        charts.put("products_by_category", productMapper.countByCategory(ownerName));
 
-        charts.put("products_by_domain", productMapper.countByDomain(ownerName));
 
         charts.put("orders_by_currency", orderMapper.countByCurrencyForGroup(userGroup, ownerName));
 

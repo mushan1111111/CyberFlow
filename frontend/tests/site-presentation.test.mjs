@@ -16,6 +16,11 @@ test('site groups receive stable distinct colors', () => {
 test('category details are the displayed product-category field', () => {
   assert.equal(formatSiteCategories('["服装/女装", "配饰"]', '旧分类'), '服装/女装、配饰')
   assert.equal(formatSiteCategories(null, '旧分类'), '旧分类')
+  assert.equal(formatSiteCategories('[]', '旧分类'), '旧分类')
+  assert.equal(formatSiteCategories([' 配饰 ', '', null, '鞋包'], '旧分类'), '配饰、鞋包')
+  assert.equal(formatSiteCategories('null', '旧分类'), '旧分类')
+  assert.equal(formatSiteCategories('', '旧分类'), '旧分类')
+  assert.equal(formatSiteCategories(null, ''), '—')
 })
 
 test('site build types use the platform site_tag values', () => {
@@ -28,6 +33,16 @@ test('order list renders category details and build type from its site', async (
   const view = await readFile(new URL('../src/views/dashboard/OrderList.vue', import.meta.url), 'utf8')
   assert.match(view, /row\.cat_names/)
   assert.match(view, /siteTagLabel\(row\.site_tag\)/)
+})
+
+test('all three lists display the same site category details', async () => {
+  for (const name of ['OrderList', 'SiteOrderRanking', 'IndexingList']) {
+    const view = await readFile(new URL(`../src/views/dashboard/${name}.vue`, import.meta.url), 'utf8')
+    assert.match(view, /label="站点分类"/)
+    assert.match(view, /formatSiteCategories\(row\.cat_names, row\.product_category\)/)
+  }
+  const workspace = await readFile(new URL('../src/views/dashboard/IndexingList.vue', import.meta.url), 'utf8')
+  assert.match(workspace, /formatSiteCategories\(drawerSite\.cat_names, drawerSite\.product_category\)/)
 })
 
 test('site and indexing analysis use one compact workspace', async () => {

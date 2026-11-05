@@ -40,7 +40,6 @@ public class RabbitMQConfig {
     public static final String QUEUE_ORDER_CRAWL = "order.crawl";
 
     /** 商品爬取队列，用于接收商品详情采集任务 */
-    public static final String QUEUE_PRODUCT_CRAWL = "product.crawl";
 
     /** 任务结果回调队列，爬虫执行完毕后将结果发送到该队列 */
     public static final String QUEUE_TASK_RESULT = "task.result";
@@ -55,7 +54,6 @@ public class RabbitMQConfig {
     public static final String RK_ORDER = "crawler.task.order";
 
     /** 商品爬取路由键，匹配商品爬取任务消息 */
-    public static final String RK_PRODUCT = "crawler.task.product";
 
     /** 结果回调路由键，匹配任务结果消息 */
     public static final String RK_RESULT = "crawler.task.result";
@@ -114,13 +112,7 @@ public class RabbitMQConfig {
      *
      * @return Queue 实例
      */
-    @Bean
-    public Queue productCrawlQueue() {
-        return QueueBuilder.durable(QUEUE_PRODUCT_CRAWL)
-                .deadLetterExchange(EXCHANGE_DLX)
-                .deadLetterRoutingKey(RK_DEAD)
-                .build();
-    }
+
 
     /**
      * 创建任务结果持久化队列。
@@ -167,10 +159,7 @@ public class RabbitMQConfig {
      *
      * @return Binding 实例
      */
-    @Bean
-    public Binding productBinding() {
-        return BindingBuilder.bind(productCrawlQueue()).to(taskExchange()).with(RK_PRODUCT);
-    }
+
 
     /**
      * 绑定结果回调队列到任务交换机，路由键为 {@link #RK_RESULT}。

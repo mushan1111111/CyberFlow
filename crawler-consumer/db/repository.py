@@ -9,7 +9,7 @@
 import aiomysql
 import asyncio
 from loguru import logger
-from config import DATABASE_URL, SCRAPED_DB_URL
+from config import DATABASE_URL
 
 TASK_LOG_CHUNK_CHARS = 32768
 
@@ -212,86 +212,6 @@ class CursorRepository:
                     [(chunk, len(chunk), task_id) for chunk in chunks],
                 )
 
-    async def get_site_config(self, site_config_id: int) -> dict | None:
-        """获取站点爬取配置及其关联的选择器模板。
-
-        查询 crawl_site_config 表获取站点基本配置，同时通过
-        site_template_mapping 和 selector_template 两张关联表
-        获取该站点关联的所有选择器模板信息。
-
-        参数:
-            site_config_id (int): 站点配置的唯一 ID
-
-        返回:
-            dict | None: 包含站点配置及 templates 列表的字典，不存在时返回 None
-        """
-        async with self.pool.acquire() as conn:
-            async with conn.cursor(aiomysql.DictCursor) as cur:
-                await cur.execute(
-                    "SELECT * FROM crawl_site_config WHERE id=%s", (site_config_id,)
-                )
-                config = await cur.fetchone()
-                if not config:
-                    return None
-                await cur.execute(
-                    """SELECT st.*, stm.extra_selectors
-                       FROM site_template_mapping stm
-                       JOIN selector_template st ON st.id = stm.template_id
-                       WHERE stm.site_config_id = %s""",
-                    (site_config_id,),
-                )
-                templates = await cur.fetchall()
-                config["uses_default_template"] = not bool(templates)
-                # All non-Shopify engines currently share the WooCommerce
-                # selector profile. A site-specific mapping wins; otherwise
-                # use the system/default WooCommerce template when available.
-                if not templates and str(config.get("type", "")).lower() != "shopify":
-                    await cur.execute(
-                        """SELECT st.*, NULL AS extra_selectors
-                           FROM selector_template st
-                           WHERE st.platform = 'woocommerce'
-                           ORDER BY st.is_system DESC, st.id ASC
-                           LIMIT 1"""
-                    )
-                    templates = await cur.fetchall()
-                config["templates"] = templates
-                return config
-
-    async def close(self):
-        """关闭连接池，释放所有数据库连接资源。"""
-        if self.pool:
-            self.pool.close()
-            await self.pool.wait_closed()
-
-
-class ProductRepository:
-    """产品数据仓库类 —— 管理 scraped_data 数据库的连接池。
-
-    用于爬取结果数据库（scraped_data）的连接管理，
-    该数据库存储 ecommerce_products 等爬取结果表。
-
-    用法:
-        repo = ProductRepository()
-        await repo.connect()
-        # 执行数据写入操作...
-        await repo.close()
-    """
-
-    def __init__(self):
-        """初始化 ProductRepository 实例，连接池初始为空。"""
-        self.pool: aiomysql.Pool | None = None
-
-    async def connect(self):
-        """建立到 scraped_data 数据库的 MySQL 连接池。
-
-        从 SCRAPED_DB_URL 解析连接参数，使用 utf8mb4 编码和 autocommit 模式。
-        """
-        kwargs = _parse_mysql_url(SCRAPED_DB_URL)
-        self.pool = await aiomysql.create_pool(
-            host=kwargs["host"], port=kwargs["port"],
-            user=kwargs["user"], password=kwargs["password"],
-            db=kwargs["db"], charset="utf8mb4", autocommit=True,
-        )
 
     async def close(self):
         """关闭连接池，释放所有数据库连接资源。"""

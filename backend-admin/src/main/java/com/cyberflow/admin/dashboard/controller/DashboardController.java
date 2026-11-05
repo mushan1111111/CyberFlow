@@ -2,7 +2,6 @@ package com.cyberflow.admin.dashboard.controller;
 
 import com.cyberflow.admin.common.Result;
 import com.cyberflow.admin.dashboard.service.DashboardService;
-import com.cyberflow.admin.dashboard.service.ProductExportService;
 import com.cyberflow.admin.dashboard.service.RevenueSummaryService;
 import com.cyberflow.admin.dashboard.service.SiteIndexExportService;
 import lombok.RequiredArgsConstructor;
@@ -41,7 +40,6 @@ public class DashboardController {
 
     /** 仪表盘业务服务 */
     private final DashboardService dashboardService;
-    private final ProductExportService productExportService;
     private final RevenueSummaryService revenueSummaryService;
     private final SiteIndexExportService siteIndexExportService;
 
@@ -144,87 +142,21 @@ public class DashboardController {
      * @param name 商品名称，可选
      * @return 分页结果，包含 total（总数）和 list（商品列表）
      */
-    @GetMapping("/products")
-    @PreAuthorize("hasAuthority('dashboard:product:view')")
-    public Result<Map<String, Object>> products(@RequestParam(defaultValue = "1") int page,
-                                                @RequestParam(defaultValue = "10") int size,
-                                                @RequestParam(required = false) List<String> domain,
-                                                @RequestParam(required = false) List<String> category,
-                                                @RequestParam(required = false) List<String> productCategory,
-                                                @RequestParam(required = false) List<String> productRole,
-                                                @RequestParam(required = false) String name) {
-        return Result.ok(dashboardService.getProducts(page, size, domain, category, productCategory, productRole, name));
-    }
+
 
     /** Delete only the products explicitly selected in the product table. */
-    @DeleteMapping("/products")
-    @PreAuthorize("hasAuthority('dashboard:product:delete')")
-    public Result<Map<String, Object>> deleteProducts(@RequestBody java.util.List<Long> ids) {
-        return Result.ok(dashboardService.deleteProducts(ids));
-    }
+
 
     /** Delete all products matching the current domain/category/name filters. */
-    @DeleteMapping("/products/clear")
-    @PreAuthorize("hasAuthority('dashboard:product:delete')")
-    public Result<Map<String, Object>> clearProducts(@RequestParam(required = false) List<String> domain,
-                                                      @RequestParam(required = false) List<String> category,
-                                                      @RequestParam(required = false) List<String> productCategory,
-                                                      @RequestParam(required = false) List<String> productRole,
-                                                      @RequestParam(required = false) String name) {
-        return Result.ok(dashboardService.clearProducts(domain, category, productCategory, productRole, name));
-    }
+
 
     /** Export normalized products to the CSV layout required by the selected engine. */
-    @GetMapping(value = "/products/export", produces = "text/csv")
-    @PreAuthorize("hasAuthority('dashboard:product:view')")
-    public void exportProducts(@RequestParam String engine,
-                               @RequestParam(required = false) List<String> domain,
-                               @RequestParam(required = false) List<String> category,
-                               @RequestParam(required = false) List<String> productCategory,
-                               @RequestParam(required = false) List<String> productRole,
-                               @RequestParam(required = false) String name,
-                               HttpServletResponse response) throws IOException {
-        String normalizedEngine = engine.toLowerCase();
-        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        response.setContentType("text/csv; charset=UTF-8");
-        response.setHeader("Content-Disposition", "attachment; filename=products-" + normalizedEngine + ".csv");
-        var writer = response.getWriter();
-        writer.write("\uFEFF"); // Excel UTF-8 BOM
-        productExportService.writeCsv(normalizedEngine, domain, category, productCategory, productRole, name, writer);
-    }
+
 
     /** Export the normalized crawler fields as XLSX, filtered by domain/custom category. */
-    @GetMapping(value = "/products/export/excel",
-            produces = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    @PreAuthorize("hasAuthority('dashboard:product:view')")
-    public void exportProductsExcel(@RequestParam(required = false) List<String> domain,
-                                    @RequestParam(required = false) List<String> category,
-                                    @RequestParam(required = false) List<String> productCategory,
-                                    @RequestParam(required = false) List<String> productRole,
-                                    @RequestParam(required = false) String name,
-                                    @RequestParam(required = false) String customCategory,
-                                    HttpServletResponse response) throws IOException {
-        String suffix = domain == null || domain.isEmpty() ? "all"
-                : domain.size() == 1 ? domain.get(0).trim() : "multiple";
-        String fileName = "products-" + suffix.replaceAll("[^a-zA-Z0-9._-]", "-") + ".xlsx";
-        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-        response.setHeader("Content-Disposition", "attachment; filename*=UTF-8''" +
-                URLEncoder.encode(fileName, StandardCharsets.UTF_8).replace("+", "%20"));
-        List<String> effectiveCategories = category == null || category.isEmpty()
-                ? (customCategory == null || customCategory.isBlank() ? List.of() : List.of(customCategory))
-                : category;
-        productExportService.writeExcel(domain, effectiveCategories, productCategory, productRole, name, response.getOutputStream());
-    }
 
-    private void writeCsv(java.io.Writer writer, java.util.List<String> row) throws IOException {
-        for (int i = 0; i < row.size(); i++) {
-            if (i > 0) writer.write(',');
-            writer.write('"');
-            writer.write(row.get(i).replace("\"", "\"\""));
-            writer.write('"');
-        }
-        writer.write("\\r\\n");
-    }
+
+
 
     @GetMapping("/site-index-history")
     @PreAuthorize("hasAuthority('dashboard:site:view')")

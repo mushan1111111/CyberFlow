@@ -130,21 +130,17 @@ const routePermissions = {
   '/dashboard/overview': 'dashboard:overview',
   '/dashboard/sites': 'dashboard:site:view',
   '/dashboard/orders': 'dashboard:order:view',
-  '/dashboard/products': 'dashboard:product:view',
+  '/dashboard/site-order-ranking': 'dashboard:order:view',
   '/dashboard/site-health': 'crawler:health:view',
   '/indexing/sites': 'dashboard:site:view',
   '/indexing/builders': 'dashboard:site:view',
   '/indexing/servers': 'dashboard:site:view',
-  '/categories': 'category:list',
   '/crawler/site': ['crawler:site:start', 'crawler:collect:start', 'crawler:order:view', 'crawler:order:start', 'crawler:order:config'],
   '/crawler/collect': 'crawler:collect:start',
   '/crawler/order': 'crawler:order:view',
   '/crawler/revenue-config': 'crawler:revenue:view',
   '/crawler/history': 'crawler:history:view',
   '/crawler/schedule': 'crawler:schedule:view',
-  '/crawler/selector-template': 'selector:template:list',
-  '/crawler/site-config': 'crawler:site:config:list',
-  '/new-site': 'newsite:list',
   '/system/user': 'system:user:list',
   '/system/role': 'system:role:list',
   '/system/menu': 'system:menu:list',
@@ -162,6 +158,7 @@ const serverMenuPaths = computed(() => {
 })
 const canViewPath = path => {
   if (!path) return true
+  if (!Object.hasOwn(routePermissions,path)) return false
   if (serverMenuPaths.value.has(path)) return true
   const requiredPermission = routePermissions[path]
   if (Array.isArray(requiredPermission)) return requiredPermission.some(permission => userStore.hasPermission(permission))
@@ -176,7 +173,7 @@ const fallbackMenus = [
     { id: 11, menuName: '概览', path: '/dashboard/overview' },
     { id: 12, menuName: '站点与收录', path: '/dashboard/sites' },
     { id: 13, menuName: '订单列表', path: '/dashboard/orders' },
-    { id: 14, menuName: '商品列表', path: '/dashboard/products' },
+    { id: 'site-order-ranking', menuName: '站点订单排行', path: '/dashboard/site-order-ranking' },
     { id: 76, menuName: '站点健康检查', path: '/dashboard/site-health' },
   ] },
   { id: 2, menuName: '数据同步', icon: 'RefreshRight', children: [
@@ -184,14 +181,6 @@ const fallbackMenus = [
     { id: 35, menuName: '收入参数', path: '/crawler/revenue-config' },
     { id: 24, menuName: '任务历史', path: '/crawler/history' },
     { id: 28, menuName: '计划任务', path: '/crawler/schedule' },
-  ] },
-  { id: 4, menuName: '商品采集', icon: 'Goods', children: [
-    { id: 41, menuName: '数据源站点', path: '/crawler/site-config' },
-    { id: 42, menuName: '选择器模板', path: '/crawler/selector-template' },
-    { id: 70, menuName: '自定义分类', path: '/categories' },
-  ] },
-  { id: 5, menuName: '站点建设', icon: 'Shop', children: [
-    { id: 63, menuName: '新站点管理', path: '/new-site' },
   ] },
   { id: 3, menuName: '系统管理', icon: 'Setting', children: [
     { id: 31, menuName: '用户管理', path: '/system/user' },
@@ -230,35 +219,7 @@ const menuTree = computed(() => {
     if (!source.some(menu => menu.id === dynamicRoot.id || menu.menuName === dynamicRoot.menuName)) source.push(dynamicRoot)
   })
 
-  const crawlerMenu = source.find(menu => menu.id === 2 || menu.menuName === '爬虫管理')
-  if (!crawlerMenu || crawlerMenu.menuName === '数据同步') {
-    return source.filter(menu => menu.children?.length || ![1, 2, 3, 4, 6].includes(Number(menu.id)))
-  }
-
-  const crawlerChildren = crawlerMenu.children || []
-  const findCrawlerItem = (path, fallback) => crawlerChildren.find(item => item.path === path) || fallback
-  const fallbackSync = fallbackMenus.find(menu => menu.id === 2)
-  const fallbackProduct = fallbackMenus.find(menu => menu.id === 4)
-  const syncPaths = ['/crawler/site', '/crawler/history', '/crawler/schedule', '/crawler/revenue-config']
-  const productPaths = ['/crawler/site-config', '/crawler/selector-template']
-  const groupedMenus = source.filter(menu => menu !== crawlerMenu && menu.id !== 4 && menu.menuName !== '商品采集')
-  const crawlerIndex = Math.max(0, source.indexOf(crawlerMenu))
-
-  groupedMenus.splice(crawlerIndex, 0,
-    {
-      id: 'data-sync', menuName: '数据同步', icon: 'RefreshRight',
-      children: syncPaths
-        .filter(path => canViewPath(path))
-        .map(path => findCrawlerItem(path, fallbackSync.children.find(item => item.path === path))),
-    },
-    {
-      id: 'product-crawl', menuName: '商品采集', icon: 'Goods',
-      children: productPaths
-        .filter(path => canViewPath(path))
-        .map(path => findCrawlerItem(path, fallbackProduct.children.find(item => item.path === path))),
-    },
-  )
-  return groupedMenus
+  return source.filter(menu => menu.children?.length)
 })
 const displayName = computed(() => userStore.userInfo?.nickname || userStore.userInfo?.username || '用户')
 const roleLabel = computed(() => {

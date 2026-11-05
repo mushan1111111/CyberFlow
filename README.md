@@ -1,6 +1,8 @@
 # CyberFlow
 
-CyberFlow 是电商数据采集与管理平台，提供站点和订单同步、商品采集、任务调度、数据看板及基于角色的权限管理。商品采集支持 Shopify、WooCommerce、BigCommerce、Magento、Wix、Ecwid 和 Shopline；具体站点的页面结构与授权条件可能影响采集结果。
+CyberFlow 是站点运营与收入管理平台，提供站点与收录同步、支付订单与通道补充、收入和提成统计、健康检查、任务调度及用户角色管理。
+
+商品列表、商品采集、数据源站点、选择器模板、自定义分类、新站点建设与品牌素材管理已迁入独立项目 **CyberFlow Studio**，建议与本项目并列放置在 `../CyberFlow-Studio`。两项目独立部署，账号、数据库、队列和文件存储相互独立。拆分范围及已有数据迁移见 [项目拆分说明](docs/PROJECT_SPLIT.md)。
 
 ## 快速开始
 
@@ -15,7 +17,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Compose 会启动 MySQL、RabbitMQ、Redis、管理后端和爬虫消费者，并通过一次性的 `db-migrate` 服务执行尚未应用的 SQL 迁移。首次启动时，MySQL 会使用 `script/init_all_databases.sql` 初始化数据库。迁移记录保存在 `cyberflow.schema_migrations`；迁移失败时，后端和消费者不会启动。
+Compose 会启动 MySQL、RabbitMQ、管理后端和爬虫消费者，并通过一次性的 `db-migrate` 服务执行尚未应用的 SQL 迁移。首次启动时，MySQL 会使用 `script/init_all_databases.sql` 初始化数据库。迁移记录保存在 `cyberflow.schema_migrations`；迁移失败时，后端和消费者不会启动。
 
 爬虫镜像构建时默认通过清华镜像下载 Debian 软件包、安全更新和 Python 依赖，保留 HTTPS、APT 下载重试及软件包签名校验。镜像配置参考[清华 Debian 镜像说明](https://mirrors.tuna.tsinghua.edu.cn/help/debian/)和[PyPI 镜像说明](https://mirrors.tuna.tsinghua.edu.cn/help/pypi/)。如在海外构建，可使用以下命令切回官方源，再执行 `docker compose up -d`：
 
@@ -45,14 +47,14 @@ npm run dev
 | OpenAPI 文档 | <http://localhost:8080/admin/api-docs> |
 | RabbitMQ 管理界面 | <http://localhost:15672> |
 
-MySQL、RabbitMQ 和 Redis 默认分别占用主机端口 `3306`、`5672` 和 `6379`；后端默认占用 `8080`。这些端口可通过 `.env` 中的 `MYSQL_PORT`、`RABBITMQ_PORT`、`REDIS_PORT` 和 `ADMIN_PORT` 修改。前端开发服务器的代理目标固定为本机 `8080`，修改后端端口时需同步调整 `frontend/vite.config.js`。
+MySQL 和 RabbitMQ 默认分别占用主机端口 `3306` 和 `5672`；后端默认占用 `8080`。这些端口可通过 `.env` 中的 `MYSQL_PORT`、`RABBITMQ_PORT` 和 `ADMIN_PORT` 修改。前端开发服务器的代理目标固定为本机 `8080`，修改后端端口时需同步调整 `frontend/vite.config.js`。
 
 ### 本地开发后端与消费者
 
 需要 JDK 17、Maven 3.9、Node.js 20+ 和 Python 3.12。先启动依赖服务与数据库迁移：
 
 ```bash
-docker compose up -d mysql rabbitmq redis db-migrate
+docker compose up -d mysql rabbitmq db-migrate
 ```
 
 然后在不同终端启动所需模块：
@@ -72,22 +74,21 @@ pip install -r requirements.txt
 python main.py
 ```
 
-本地进程不会自动读取仓库根目录的 Compose `.env`。启动前，需为后端设置 `MYSQL_USER`、`MYSQL_PASSWORD`、`RABBITMQ_USER`、`RABBITMQ_PASS` 等环境变量；消费者还需设置指向本机数据库的 `DATABASE_URL` 和 `SCRAPED_DB_URL`。两者的凭据应与 `.env` 保持一致。商品消费者会从相邻的 `crawler-service` 目录运行 Scrapy 项目；`crawler-service/app/main.py` 不是可独立启动的 FastAPI 服务入口。
+本地进程不会自动读取仓库根目录的 Compose `.env`。启动前，需为后端设置 `MYSQL_USER`、`MYSQL_PASSWORD`、`RABBITMQ_USER`、`RABBITMQ_PASS` 等环境变量；消费者还需设置指向本机管理数据库的 `DATABASE_URL`。两者的凭据应与 `.env` 保持一致。
 
 ## 功能与架构
 
 | 模块 | 主要职责 |
 | --- | --- |
-| `frontend/` | Vue 3 管理界面，包含看板、站点、订单、商品、任务和系统管理页面 |
+| `frontend/` | Vue 3 管理界面，包含看板、站点、订单、收入、健康检查、任务和系统管理页面 |
 | `backend-admin/` | Spring Boot API、JWT/RBAC、业务配置、Quartz 调度和消息发布 |
-| `crawler-consumer/` | 消费 RabbitMQ 任务，执行站点、订单及商品采集并回传结果 |
-| `crawler-service/` | 供商品消费者调度的 Scrapy 爬虫项目 |
+| `crawler-consumer/` | 消费 RabbitMQ 任务，执行站点、收录、订单同步并回传结果 |
 | `script/` | 数据库初始化与增量迁移脚本 |
 | `docs/` | 专题设计、修复和升级文档 |
 
-任务由后端发布到 RabbitMQ，消费者执行采集并写入 MySQL，随后将执行结果回传给后端。MySQL 使用 `cyberflow` 存储管理数据、`scraped_data` 存储采集数据；Redis 用于相关缓存功能。
+任务由后端发布到 RabbitMQ，消费者执行采集并写入 MySQL，随后将执行结果回传给后端。MySQL 使用 `cyberflow` 存储运营、订单、收入与系统数据。
 
-主要技术：Vue 3、Vite 6、Element Plus、Pinia、ECharts、Tailwind CSS 4；Spring Boot 3.4、Java 17、MyBatis-Plus、Spring Security、Quartz；Python 3.12、Scrapy；MySQL 8.0、RabbitMQ 3.13、Redis 7。
+主要技术：Vue 3、Vite 6、Element Plus、Pinia、ECharts、Tailwind CSS 4；Spring Boot 3.4、Java 17、MyBatis-Plus、Spring Security、Quartz；Python 3.12、aiohttp、aiomysql；MySQL 8.0、RabbitMQ 3.13。
 
 ### 支付平台风控与有效订单
 
@@ -160,12 +161,10 @@ python main.py
 | `RABBITMQ_USER`、`RABBITMQ_PASS` | RabbitMQ 访问凭据 |
 | `JWT_SECRET` | 登录令牌签名密钥 |
 | `NOTIFICATION_ENCRYPTION_KEY` | 通知 Webhook 等凭据的加密密钥 |
-| `DEEPSEEK_API_KEY` | AI 辅助新站点生成；使用该功能时配置 |
 | `ADMIN_API_*`、`PAYMENT_API_*` | 外部平台连接的环境兜底值；后台配置优先 |
-| `PRODUCT_*` | 商品采集超时、代理、币种、页面上限和平台配置等选项 |
-| `ADMIN_PORT`、`MYSQL_PORT`、`REDIS_PORT`、`RABBITMQ_PORT`、`RABBITMQ_MGMT_PORT` | 主机端口覆盖值 |
+| `ADMIN_PORT`、`MYSQL_PORT`、`RABBITMQ_PORT`、`RABBITMQ_MGMT_PORT` | 主机端口覆盖值 |
 
-数据库初始管理员账号来自 `script/init_all_databases.sql`。站点素材和商品导出分别保存在 Docker 持久化卷中。更新后端或消费者代码后，使用 `docker compose up -d --build` 重新构建并启动镜像。
+数据库初始管理员账号来自 `script/init_all_databases.sql`。建站素材和商品导出由 Studio 单独管理。已有旧卷保留，不会在拆分时删除。更新后端或消费者代码后，使用 `docker compose up -d --build` 重新构建并启动镜像。
 
 ### 定时任务
 
@@ -181,9 +180,9 @@ python main.py
 
 ## 升级与相关文档
 
-从旧版本升级商品采集时，先暂停相关任务并备份商品表。Shopify 现在按变体存储；旧的聚合商品不会自动删除，可能与新记录共存。商品身份修复、各平台适配范围及部署核验步骤见 [商品采集修复执行文档](docs/PRODUCT_CRAWL_REPAIR_EXECUTION.md)。
+已有部署先停止或完成商品采集任务，再更新本项目。`db-migrate` 自动执行 `20261105_extract_studio.sql`，禁用已迁出的菜单和按钮权限；已有商品、分类、建站、素材表及历史任务仍留在原数据库，供迁移和核对。拆分升级不会删除业务数据或 Docker 卷。
+
+新装数据库使用当前运营业务基线，历史迁移会预先标记为已包含，避免重新创建已拆出的模块。已有数据库继续使用原迁移记录逐项升级。不要清空已有 `schema_migrations`。
 
 - [项目详细说明](docs/PROJECT.md)
-- [商品质量与分类](docs/PRODUCT_QUALITY_AND_CATEGORIES.md)
-- [商品工作台](docs/PRODUCT_WORKSPACE.md)
-- [分类编码修复](docs/CATEGORY_ENCODING_REPAIR.md)
+- [项目拆分与数据迁移](docs/PROJECT_SPLIT.md)

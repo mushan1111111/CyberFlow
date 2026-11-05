@@ -6,13 +6,6 @@ spring:
     multipart:
       max-file-size: 10MB
       max-request-size: 11MB
-  data:
-    redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
-      connect-timeout: 2s
-      timeout: 2s
-
   sql:
     init:
       mode: always
@@ -65,16 +58,6 @@ cyberflow:
   notification:
     # Production should provide a dedicated key. JWT_SECRET is a compatible fallback for existing deployments.
     encryption-key: ${NOTIFICATION_ENCRYPTION_KEY:${JWT_SECRET:cyberflow-admin-jwt-secret-key-2026}}
-  site-assets:
-    directory: ${SITE_ASSET_DIRECTORY:.data/site-assets}
-  site-generation:
-    # Keep the key in the deployment environment; never commit it to the repository.
-    deepseek-api-key: ${DEEPSEEK_API_KEY:}
-    deepseek-base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
-    deepseek-model: ${DEEPSEEK_MODEL:deepseek-v4-flash}
-    rdap-url: ${RDAP_URL:https://rdap.org/domain/{domain}}
-    max-attempts: ${SITE_GENERATION_MAX_ATTEMPTS:5}
-    prompt: ${SITE_GENERATION_PROMPT:}
   crawler:
     site-cron: "0 0 */6 * * ?"     # 从00:00开始，每6小时整点执行
     index-cron: "0 0 0 * * ?"      # 每天00:00采集站点收录快照

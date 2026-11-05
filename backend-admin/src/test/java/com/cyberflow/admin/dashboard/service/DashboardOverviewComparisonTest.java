@@ -2,13 +2,11 @@ package com.cyberflow.admin.dashboard.service;
 
 import com.cyberflow.admin.common.DataScope;
 import com.cyberflow.admin.common.DataScopeService;
-import com.cyberflow.admin.dashboard.mapper.EcommerceProductMapper;
 import com.cyberflow.admin.dashboard.mapper.OrderMapper;
 import com.cyberflow.admin.dashboard.mapper.SiteIndexingHistoryMapper;
 import com.cyberflow.admin.dashboard.mapper.SiteInfoMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -25,19 +23,17 @@ class DashboardOverviewComparisonTest {
     void includesYesterdayAndProjectsMonthToDateAtTheCurrentRunRate() {
         SiteInfoMapper sites = mock(SiteInfoMapper.class);
         OrderMapper orders = mock(OrderMapper.class);
-        EcommerceProductMapper products = mock(EcommerceProductMapper.class);
+
         DataScopeService scopes = mock(DataScopeService.class);
         when(scopes.current()).thenReturn(DataScope.all());
-        when(products.countProductsByGroup(isNull(), isNull())).thenReturn(0L);
+
         when(orders.businessSummaryByGroup(any(), any(), isNull(), isNull()))
                 .thenReturn(Map.of("risk_orders", 2L, "deduplicated_orders", 4L, "valid_deduplicated_orders", 3L, "successful_orders", 3L, "successful_amount", new BigDecimal("40")))
                 .thenReturn(Map.of("risk_orders", 3L, "deduplicated_orders", 6L, "valid_deduplicated_orders", 5L, "successful_orders", 5L, "successful_amount", new BigDecimal("60")))
                 .thenReturn(Map.of("risk_orders", 12L, "deduplicated_orders", 120L, "valid_deduplicated_orders", 110L, "successful_amount", new BigDecimal("300")))
                 .thenReturn(Map.of("deduplicated_orders", 100L));
 
-        DashboardService service = new DashboardService(sites, orders,
-                mock(SiteIndexingHistoryMapper.class), products,
-                mock(StringRedisTemplate.class), scopes);
+        DashboardService service = new DashboardService(sites, orders, mock(SiteIndexingHistoryMapper.class), scopes);
 
         Map<String, Object> overview = service.getOverview(null);
 

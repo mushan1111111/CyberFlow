@@ -157,7 +157,7 @@
       <el-table-column prop="amount" label="金额" width="100" />
       <el-table-column prop="currency" label="币种" width="80" />
       <el-table-column prop="product_host" label="订单站点" min-width="160" />
-      <el-table-column label="分类明细" min-width="170" show-overflow-tooltip>
+      <el-table-column label="站点分类" min-width="170" show-overflow-tooltip>
         <template #default="{ row }">{{ formatSiteCategories(row.cat_names, row.product_category) }}</template>
       </el-table-column>
       <el-table-column label="建站类型" width="100" align="center">

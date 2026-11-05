@@ -99,7 +99,7 @@ public interface OrderMapper {
     @Select({"<script>",
             "SELECT o.id, o.merchant_order_num, o.amount, o.currency, o.create_time, o.product_host, o.pay_status_text, o.payment_channel,",
             "o.customer_ip_country, o.shipping_email, o.shipping_address, o.admin_name, o.user_group,",
-            "o.theme_name, o.product_category, COALESCE(s.site_tag, r.site_tag, o.site_tag) AS site_tag,",
+            "o.theme_name, COALESCE(s.product_category, r.product_category, o.product_category) AS product_category, COALESCE(s.site_tag, r.site_tag, o.site_tag) AS site_tag,",
             "o.product_info, o.is_fraud, o.is_valid, " + OrderStatusSql.LIST_STATUS_SQL + " AS risk_status,",
             "CASE WHEN o.is_valid = 0 AND o.is_fraud = 0 THEN 1 ELSE 0 END AS effective_valid,",
             "COALESCE(s.cat_names, r.cat_names) AS cat_names FROM",

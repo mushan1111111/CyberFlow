@@ -1,909 +1,543 @@
-SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
+SET NAMES utf8mb4;
 
--- Keep existing installations compatible with the row-level data scope.
-SET @data_owner_exists = (
-    SELECT COUNT(*) FROM information_schema.columns
-    WHERE table_schema = DATABASE() AND table_name = 'sys_user' AND column_name = 'data_owner'
+SET FOREIGN_KEY_CHECKS=0;
+
+CREATE DATABASE IF NOT EXISTS cyberflow CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+USE cyberflow;
+
+-- Only a genuinely new installation may mark historical migrations as included.
+SET @cyberflow_fresh_baseline = NOT EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema = DATABASE() AND table_name = 'sys_user'
 );
-SET @data_owner_sql = IF(
-    @data_owner_exists = 0,
-    'ALTER TABLE sys_user ADD COLUMN data_owner VARCHAR(1000) COMMENT ''外部站点/订单管理员名称列表，用逗号分隔''',
-    'SELECT 1'
-);
-PREPARE data_owner_stmt FROM @data_owner_sql;
-EXECUTE data_owner_stmt;
-DEALLOCATE PREPARE data_owner_stmt;
 
-SET @shared_data_owners_exists = (
-    SELECT COUNT(*) FROM information_schema.columns
-    WHERE table_schema = DATABASE() AND table_name = 'sys_user' AND column_name = 'shared_data_owners'
-);
-SET @shared_data_owners_sql = IF(
-    @shared_data_owners_exists = 0,
-    'ALTER TABLE sys_user ADD COLUMN shared_data_owners VARCHAR(1000) COMMENT ''允许查看的其他成员管理员名称，用逗号分隔'' AFTER data_owner',
-    'SELECT 1'
-);
-PREPARE shared_data_owners_stmt FROM @shared_data_owners_sql;
-EXECUTE shared_data_owners_stmt;
-DEALLOCATE PREPARE shared_data_owners_stmt;
+CREATE TABLE IF NOT EXISTS `sys_user` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `username` varchar(50) NOT NULL COMMENT '登录用户名',
+  `password` varchar(255) NOT NULL COMMENT 'BCrypt 加密密码',
+  `nickname` varchar(50) DEFAULT NULL COMMENT '显示昵称',
+  `data_owner` varchar(1000) DEFAULT NULL COMMENT '外部站点/订单管理员名称列表，用逗号分隔',
+  `shared_data_owners` varchar(1000) DEFAULT NULL COMMENT '允许查看的其他成员管理员名称，用逗号分隔',
+  `shared_data_fields` text COMMENT '其他成员数据字段权限编码',
+  `email` varchar(100) DEFAULT NULL COMMENT '邮箱',
+  `status` tinyint NOT NULL DEFAULT '1' COMMENT '0=禁用 1=启用',
+  `site_health_notice_date` date DEFAULT NULL COMMENT '最近一次个人站点异常登录提醒日期（北京时间）',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `username` (`username`),
+  KEY `idx_username` (`username`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='系统用户';
 
-SET @shared_data_fields_exists = (
-    SELECT COUNT(*) FROM information_schema.columns
-    WHERE table_schema = DATABASE() AND table_name = 'sys_user' AND column_name = 'shared_data_fields'
-);
-SET @shared_data_fields_sql = IF(
-    @shared_data_fields_exists = 0,
-    'ALTER TABLE sys_user ADD COLUMN shared_data_fields TEXT COMMENT ''其他成员数据字段权限编码'' AFTER shared_data_owners',
-    'SELECT 1'
-);
-PREPARE shared_data_fields_stmt FROM @shared_data_fields_sql;
-EXECUTE shared_data_fields_stmt;
-DEALLOCATE PREPARE shared_data_fields_stmt;
+CREATE TABLE IF NOT EXISTS `sys_role` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `role_name` varchar(50) NOT NULL COMMENT '角色名称',
+  `role_code` varchar(50) NOT NULL COMMENT '角色编码 (ROLE_ADMIN, ROLE_OPERATOR)',
+  `description` varchar(200) DEFAULT NULL COMMENT '角色描述',
+  `status` tinyint NOT NULL DEFAULT '1' COMMENT '0=禁用 1=启用',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `role_name` (`role_name`),
+  UNIQUE KEY `role_code` (`role_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='系统角色';
 
-SET @site_health_notice_date_exists = (
-    SELECT COUNT(*) FROM information_schema.columns
-    WHERE table_schema = DATABASE() AND table_name = 'sys_user' AND column_name = 'site_health_notice_date'
-);
-SET @site_health_notice_date_sql = IF(
-    @site_health_notice_date_exists = 0,
-    'ALTER TABLE sys_user ADD COLUMN site_health_notice_date DATE COMMENT ''最近一次个人站点异常登录提醒日期（北京时间）'' AFTER status',
-    'SELECT 1'
-);
-PREPARE site_health_notice_date_stmt FROM @site_health_notice_date_sql;
-EXECUTE site_health_notice_date_stmt;
-DEALLOCATE PREPARE site_health_notice_date_stmt;
+CREATE TABLE IF NOT EXISTS `sys_menu` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `parent_id` bigint NOT NULL DEFAULT '0' COMMENT '父菜单ID，0=顶级',
+  `menu_name` varchar(50) NOT NULL COMMENT '菜单名称',
+  `menu_type` tinyint NOT NULL COMMENT '0=目录 1=菜单 2=按钮/权限',
+  `perms` varchar(100) DEFAULT NULL COMMENT '权限标识，如 crawler:site:start',
+  `path` varchar(200) DEFAULT NULL COMMENT '前端路由路径',
+  `component` varchar(200) DEFAULT NULL COMMENT '前端组件路径',
+  `icon` varchar(50) DEFAULT NULL COMMENT 'Element Plus 图标名',
+  `sort_order` int NOT NULL DEFAULT '0',
+  `status` tinyint NOT NULL DEFAULT '1',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_parent_id` (`parent_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='菜单权限';
 
-CREATE DATABASE IF NOT EXISTS scraped_data
-    DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS `sys_user_role` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `user_id` bigint NOT NULL,
+  `role_id` bigint NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_role` (`user_id`,`role_id`),
+  KEY `idx_user_id` (`user_id`),
+  KEY `idx_role_id` (`role_id`),
+  CONSTRAINT `fk_sys_user_role_role` FOREIGN KEY (`role_id`) REFERENCES `sys_role` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_sys_user_role_user` FOREIGN KEY (`user_id`) REFERENCES `sys_user` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户角色关联';
 
-CREATE TABLE IF NOT EXISTS crawler_runtime_config (
-    id            BIGINT AUTO_INCREMENT PRIMARY KEY,
-    config_group  VARCHAR(50) NOT NULL,
-    config_key    VARCHAR(100) NOT NULL,
-    config_value  TEXT,
-    is_sensitive  TINYINT NOT NULL DEFAULT 0,
-    remark        VARCHAR(255),
-    created_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY uk_group_key (config_group, config_key)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS `sys_role_menu` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `role_id` bigint NOT NULL,
+  `menu_id` bigint NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_role_menu` (`role_id`,`menu_id`),
+  KEY `idx_role_id` (`role_id`),
+  KEY `idx_menu_id` (`menu_id`),
+  CONSTRAINT `fk_sys_role_menu_menu` FOREIGN KEY (`menu_id`) REFERENCES `sys_menu` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_sys_role_menu_role` FOREIGN KEY (`role_id`) REFERENCES `sys_role` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='角色菜单关联';
 
-CREATE TABLE IF NOT EXISTS site_health_status (
-    site_domain VARCHAR(255) PRIMARY KEY,
-    status VARCHAR(16) NOT NULL,
-    reason VARCHAR(500) NOT NULL,
-    http_status INT,
-    final_url VARCHAR(1000),
-    server_name VARCHAR(255),
-    server_ip VARCHAR(45),
-    admin_name VARCHAR(100),
-    user_group VARCHAR(32),
-    latency_ms BIGINT NOT NULL DEFAULT 0,
-    consecutive_failures INT NOT NULL DEFAULT 0,
-    failure_since DATETIME,
-    checked_at DATETIME NOT NULL,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    INDEX idx_health_status_checked (status, checked_at),
-    INDEX idx_health_group_status (user_group, status),
-    INDEX idx_health_server (server_ip, status)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS `sys_operation_log` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `user_id` bigint DEFAULT NULL COMMENT '操作用户ID',
+  `username` varchar(50) DEFAULT NULL COMMENT '操作用户名（冗余）',
+  `operation` varchar(50) NOT NULL COMMENT '操作类型: QUERY/CREATE/UPDATE/DELETE/TRIGGER_CRAWLER/EXPORT',
+  `module` varchar(50) DEFAULT NULL COMMENT '模块: SYSTEM/CRAWLER/DASHBOARD',
+  `target` varchar(200) DEFAULT NULL COMMENT '操作对象',
+  `request_method` varchar(10) DEFAULT NULL COMMENT 'HTTP 方法',
+  `request_url` varchar(500) DEFAULT NULL COMMENT '请求 URL',
+  `request_params` text COMMENT '请求参数(JSON)',
+  `ip` varchar(50) DEFAULT NULL COMMENT '客户端 IP',
+  `status` tinyint NOT NULL DEFAULT '1' COMMENT '0=失败 1=成功',
+  `error_msg` text COMMENT '错误信息',
+  `cost_time` bigint DEFAULT NULL COMMENT '执行耗时(ms)',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_user_id` (`user_id`),
+  KEY `idx_created_at` (`created_at`),
+  KEY `idx_module` (`module`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='操作审计日志';
 
-CREATE TABLE IF NOT EXISTS crawler_schedule_config (
-    task_type         VARCHAR(30) PRIMARY KEY,
-    cron_expression   VARCHAR(100) NOT NULL,
-    enabled           TINYINT NOT NULL DEFAULT 1,
-    last_triggered_at DATETIME,
-    created_at        DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at        DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS `task_history` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `task_id` varchar(64) NOT NULL,
+  `type` varchar(30) NOT NULL COMMENT 'site_crawl / order_crawl / product_crawl / site_index',
+  `trigger_type` varchar(20) NOT NULL COMMENT 'cron / manual',
+  `triggered_by` varchar(64) DEFAULT NULL,
+  `status` varchar(20) NOT NULL DEFAULT 'PENDING',
+  `progress` tinyint NOT NULL DEFAULT '0' COMMENT '0-100',
+  `progress_message` varchar(255) DEFAULT NULL,
+  `cursor_before` varchar(255) DEFAULT NULL,
+  `cursor_after` varchar(255) DEFAULT NULL,
+  `rows_affected` int DEFAULT '0',
+  `error_msg` text,
+  `crawl_log` longtext COMMENT '兼容旧版本；新日志写入 task_crawl_log',
+  `duration_ms` bigint DEFAULT NULL,
+  `started_at` datetime DEFAULT NULL,
+  `finished_at` datetime DEFAULT NULL,
+  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `task_id` (`task_id`),
+  KEY `idx_type` (`type`),
+  KEY `idx_status` (`status`),
+  KEY `idx_created_at` (`created_at`),
+  KEY `idx_task_type_status_created` (`type`,`status`,`created_at`),
+  KEY `idx_task_status_finished` (`status`,`finished_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
-CREATE TABLE IF NOT EXISTS selector_template (
-    id                        BIGINT AUTO_INCREMENT PRIMARY KEY,
-    name                      VARCHAR(100) NOT NULL,
-    platform                  VARCHAR(32) NOT NULL,
-    title_selector            VARCHAR(500),
-    price_selector            VARCHAR(500),
-    price_regex               VARCHAR(500),
-    description_selector      VARCHAR(500),
-    images_selector           VARCHAR(500),
-    currency                  VARCHAR(10) DEFAULT 'USD',
-    breadcrumb_links_selector VARCHAR(500),
-    breadcrumb_last_selector  VARCHAR(500),
-    site_map_selector         VARCHAR(500),
-    is_system                 TINYINT NOT NULL DEFAULT 0,
-    created_at                DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at                DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY uk_name (name)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS `task_crawl_log` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `task_id` varchar(64) NOT NULL,
+  `content` mediumtext NOT NULL,
+  `content_length` int unsigned NOT NULL COMMENT 'Unicode 字符数量，用于增量读取偏移量',
+  `created_at` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  KEY `idx_task_crawl_log_task_id_id` (`task_id`,`id`),
+  CONSTRAINT `fk_task_crawl_log_task` FOREIGN KEY (`task_id`) REFERENCES `task_history` (`task_id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='追加式爬虫日志分块';
 
-CREATE TABLE IF NOT EXISTS crawl_site_config (
-    id         BIGINT AUTO_INCREMENT PRIMARY KEY,
-    domain     VARCHAR(255) NOT NULL,
-    type       VARCHAR(32) NOT NULL DEFAULT 'shopify',
-    product_role VARCHAR(20) NOT NULL DEFAULT 'main' COMMENT 'main-主产品 supplement-补充产品',
-    category   VARCHAR(100),
-    status     VARCHAR(20) NOT NULL DEFAULT 'active',
-    created_by BIGINT,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY uk_domain (domain)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS `crawl_cursor` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `cursor_key` varchar(100) NOT NULL,
+  `cursor_value` varchar(255) NOT NULL,
+  `last_sync_at` datetime NOT NULL,
+  `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `cursor_key` (`cursor_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
-CREATE TABLE IF NOT EXISTS new_site (
-    id                                  BIGINT AUTO_INCREMENT PRIMARY KEY,
-    domain                              VARCHAR(255) NOT NULL,
-    custom_category                    VARCHAR(255) NOT NULL,
-    main_product_categories            JSON NOT NULL,
-    supplement_product_categories      JSON NOT NULL,
-    main_product_category              TEXT NOT NULL,
-    supplement_product_category        TEXT NOT NULL,
-    supplement_product_category_key    TEXT NOT NULL,
-    source_domains                     JSON NOT NULL,
-    site_title                         VARCHAR(255) NOT NULL,
-    tag_line                           VARCHAR(500) NOT NULL,
-    status                              VARCHAR(32) NOT NULL DEFAULT 'pending_review',
-    domain_check_status                VARCHAR(32) NOT NULL DEFAULT 'available',
-    domain_check_provider              VARCHAR(64) NOT NULL DEFAULT 'rdap',
-    generation_attempts                INT NOT NULL DEFAULT 1,
-    created_by                         BIGINT,
-    created_at                         DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at                         DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY uk_new_site_domain (domain),
-    INDEX idx_new_site_status_created (status, created_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS `crawler_runtime_config` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `config_group` varchar(50) NOT NULL COMMENT '配置分组',
+  `config_key` varchar(100) NOT NULL COMMENT '配置键',
+  `config_value` text COMMENT '配置值，复杂结构使用 JSON',
+  `is_sensitive` tinyint NOT NULL DEFAULT '0' COMMENT '1=敏感字段，接口返回时脱敏',
+  `remark` varchar(255) DEFAULT NULL,
+  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_group_key` (`config_group`,`config_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='爬虫运行配置';
 
-CREATE TABLE IF NOT EXISTS new_site_asset (
-    id                  BIGINT AUTO_INCREMENT PRIMARY KEY,
-    site_id             BIGINT NOT NULL,
-    generation_group    CHAR(36) NOT NULL,
-    asset_type          VARCHAR(32) NOT NULL,
-    variant             VARCHAR(32) NOT NULL,
-    storage_key         VARCHAR(500),
-    mime_type           VARCHAR(64),
-    width               INT,
-    height              INT,
-    provider            VARCHAR(64),
-    model               VARCHAR(128),
-    prompt              TEXT,
-    status              VARCHAR(32) NOT NULL DEFAULT 'queued',
-    is_selected         TINYINT NOT NULL DEFAULT 0,
-    error_message       VARCHAR(500),
-    created_by          BIGINT,
-    created_at          DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-    updated_at          DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-    INDEX idx_new_site_asset_site_created (site_id, created_at),
-    INDEX idx_new_site_asset_group (generation_group),
-    INDEX idx_new_site_asset_status (status),
-    CONSTRAINT fk_new_site_asset_site FOREIGN KEY (site_id) REFERENCES new_site(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='新站点 AI 品牌素材';
+CREATE TABLE IF NOT EXISTS `crawler_schedule_config` (
+  `task_type` varchar(30) NOT NULL COMMENT 'site_crawl / order_crawl',
+  `cron_expression` varchar(100) NOT NULL,
+  `enabled` tinyint NOT NULL DEFAULT '1',
+  `last_triggered_at` datetime DEFAULT NULL,
+  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`task_type`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='爬虫定时配置';
 
-CREATE TABLE IF NOT EXISTS site_template_mapping (
-    id              BIGINT AUTO_INCREMENT PRIMARY KEY,
-    site_config_id  BIGINT NOT NULL,
-    template_id     BIGINT NOT NULL,
-    extra_selectors JSON,
-    created_at      DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (site_config_id) REFERENCES crawl_site_config(id) ON DELETE CASCADE,
-    FOREIGN KEY (template_id) REFERENCES selector_template(id) ON DELETE CASCADE,
-    UNIQUE KEY uk_site_template (site_config_id, template_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS `site_info` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `username` varchar(100) DEFAULT NULL COMMENT '电商平台用户名',
+  `builder_username` varchar(100) DEFAULT NULL COMMENT '建站者账号',
+  `site_domain` varchar(255) NOT NULL COMMENT '站点域名',
+  `login_url` varchar(1000) DEFAULT NULL COMMENT 'WordPress 登录地址（site/site/list.login_url）',
+  `wp_admin_user` varchar(255) DEFAULT NULL COMMENT 'WordPress 登录账户（site/site/list.wp_admin_user）',
+  `wp_admin_user_pwd` varchar(500) DEFAULT NULL COMMENT 'WordPress 登录密码（site/site/list.wp_admin_user_pwd）',
+  `server_name` varchar(255) DEFAULT NULL COMMENT '站点所在服务器',
+  `server_ip` varchar(45) DEFAULT NULL COMMENT '站点服务器 IP',
+  `admin_name` varchar(100) DEFAULT NULL COMMENT '管理员名称',
+  `user_group` varchar(32) DEFAULT NULL COMMENT '负责人用户组（来自站点数据）',
+  `theme_name` varchar(100) DEFAULT NULL COMMENT '主题名称',
+  `product_category` varchar(100) DEFAULT NULL COMMENT '商品分类',
+  `cat_names` json DEFAULT NULL COMMENT 'site/site 返回的商品分类数组',
+  `site_tag` tinyint NOT NULL DEFAULT '0' COMMENT '0单独建站 1批量建站 2复制站',
+  `last_submitted_at` datetime DEFAULT NULL COMMENT '最近提交收录时间',
+  `domain_applied_at` datetime DEFAULT NULL COMMENT '域名申请时间，用于站点月份归属',
+  `created_at` datetime DEFAULT CURRENT_TIMESTAMP COMMENT 'site/list 建站时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_site_domain` (`site_domain`),
+  KEY `idx_site_user_group` (`user_group`),
+  KEY `idx_site_builder_username` (`builder_username`),
+  KEY `idx_site_domain_applied_at` (`domain_applied_at`),
+  KEY `idx_site_server` (`server_name`,`server_ip`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='站点信息';
 
-CREATE TABLE IF NOT EXISTS site_info (
-    id               BIGINT AUTO_INCREMENT PRIMARY KEY,
-    username         VARCHAR(100),
-    builder_username VARCHAR(100),
-    site_domain      VARCHAR(255) NOT NULL,
-    login_url        VARCHAR(1000),
-    wp_admin_user    VARCHAR(255),
-    wp_admin_user_pwd VARCHAR(500),
-    server_name      VARCHAR(255),
-    server_ip        VARCHAR(45),
-    admin_name       VARCHAR(100),
-    user_group       VARCHAR(32),
-    theme_name       VARCHAR(100),
-    product_category VARCHAR(100),
-    cat_names        JSON,
-    site_tag         TINYINT NOT NULL DEFAULT 0,
-    last_submitted_at DATETIME,
-    domain_applied_at DATETIME,
-    created_at       DATETIME DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uk_site_domain (site_domain),
-    INDEX idx_site_user_group (user_group),
-    INDEX idx_site_builder_username (builder_username),
-    INDEX idx_site_domain_applied_at (domain_applied_at),
-    INDEX idx_site_server (server_name, server_ip)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS `retired_site_info` (
+  `site_domain` varchar(255) NOT NULL,
+  `admin_name` varchar(100) DEFAULT NULL,
+  `user_group` varchar(32) DEFAULT NULL,
+  `theme_name` varchar(100) DEFAULT NULL,
+  `product_category` varchar(100) DEFAULT NULL,
+  `cat_names` json DEFAULT NULL,
+  `site_tag` tinyint NOT NULL DEFAULT '0',
+  `domain_applied_at` datetime DEFAULT NULL,
+  `created_at` datetime DEFAULT NULL,
+  `retired_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`site_domain`),
+  KEY `idx_retired_site_owner` (`admin_name`,`user_group`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- Retain non-sensitive ownership and cohort data when a built site is retired.
-CREATE TABLE IF NOT EXISTS retired_site_info (
-    site_domain      VARCHAR(255) NOT NULL PRIMARY KEY,
-    admin_name       VARCHAR(100),
-    user_group       VARCHAR(32),
-    theme_name       VARCHAR(100),
-    product_category VARCHAR(100),
-    cat_names        JSON,
-    site_tag         TINYINT NOT NULL DEFAULT 0,
-    domain_applied_at DATETIME,
-    created_at       DATETIME,
-    retired_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_retired_site_owner (admin_name, user_group)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS `orders` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `amount` decimal(10,2) DEFAULT NULL COMMENT '订单金额',
+  `currency` varchar(10) DEFAULT NULL COMMENT '货币',
+  `create_time` datetime DEFAULT NULL COMMENT '下单时间',
+  `product_host` varchar(255) DEFAULT NULL COMMENT '商品站点域名',
+  `pay_status_text` varchar(50) DEFAULT NULL COMMENT '支付状态',
+  `card_number` varchar(100) DEFAULT NULL COMMENT '支付卡号（可能为掩码）',
+  `customer_ip_country` varchar(100) DEFAULT NULL COMMENT '客户IP国家',
+  `shipping_email` varchar(255) DEFAULT NULL COMMENT '收货邮箱',
+  `shipping_address` json DEFAULT NULL COMMENT '支付平台原始收货地址',
+  `is_valid` tinyint DEFAULT NULL COMMENT '支付平台有效标记；0 为有效',
+  `is_fraud` tinyint DEFAULT NULL COMMENT '支付平台风控标记：1风控，0非风控，NULL未同步',
+  `is_alarm` int DEFAULT NULL COMMENT '支付平台原始风控返回码；0正常，非0风控',
+  `dedupe_key` char(64) DEFAULT NULL COMMENT '邮箱或收货地址关联后的去重键',
+  `admin_name` varchar(100) DEFAULT NULL COMMENT '店铺管理员',
+  `user_group` varchar(32) NOT NULL COMMENT '订单所属站点分组',
+  `theme_name` varchar(100) DEFAULT NULL COMMENT '主题',
+  `product_category` varchar(100) DEFAULT NULL COMMENT '商品分类',
+  `site_tag` tinyint NOT NULL DEFAULT '0' COMMENT '订单所属站点标签',
+  `product_info` json DEFAULT NULL COMMENT '订单爬取结果中的商品详情数组',
+  `payment_channel` varchar(100) NOT NULL DEFAULT '',
+  `platform_order_num` varchar(128) NOT NULL DEFAULT '',
+  `merchant_order_num` varchar(128) NOT NULL DEFAULT '',
+  `merchant_identity_key` binary(32) DEFAULT NULL,
+  PRIMARY KEY (`user_group`,`id`),
+  UNIQUE KEY `uk_order_merchant_identity` (`user_group`,`merchant_identity_key`),
+  KEY `idx_create_time` (`create_time`),
+  KEY `idx_product_host` (`product_host`),
+  KEY `idx_order_user_group` (`user_group`),
+  KEY `idx_order_dedupe_key` (`dedupe_key`),
+  KEY `idx_order_local_id` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='订单信息';
 
--- Reviews are local, append-only and bound to the order's exact normalized email.
--- Re-syncing platform orders never overwrites these decisions.
-CREATE TABLE IF NOT EXISTS order_fraud_reviews (
-    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    user_group VARCHAR(32) NOT NULL,
-    order_id BIGINT NOT NULL,
-    email VARCHAR(255) NOT NULL,
-    decision VARCHAR(16) NOT NULL,
-    reviewer VARCHAR(100) NOT NULL,
-    note VARCHAR(500) NOT NULL,
-    reviewed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_fraud_review_order (user_group, order_id, email, id)
+CREATE TABLE IF NOT EXISTS `order_fraud_reviews` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `user_group` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `order_id` bigint NOT NULL,
+  `email` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `decision` varchar(16) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `reviewer` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `note` varchar(500) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `reviewed_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_fraud_review_order` (`user_group`,`order_id`,`email`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS orders (
-    id                  BIGINT NOT NULL AUTO_INCREMENT,
-    amount              DECIMAL(10, 2),
-    currency            VARCHAR(10),
-    create_time         DATETIME,
-    product_host        VARCHAR(255),
-    pay_status_text     VARCHAR(50),
-    card_number         VARCHAR(100),
-    customer_ip_country VARCHAR(100),
-    shipping_email      VARCHAR(255),
-    shipping_address    JSON,
-    is_valid            TINYINT,
-    is_fraud            TINYINT,
-    is_alarm            INT,
-    dedupe_key           CHAR(64),
-    payment_channel      VARCHAR(100) NOT NULL DEFAULT '',
-    merchant_order_num   VARCHAR(128) NOT NULL DEFAULT '',
-    merchant_identity_key BINARY(32) NULL,
-    platform_order_num   VARCHAR(128) NOT NULL DEFAULT '',
-    admin_name          VARCHAR(100),
-    user_group          VARCHAR(32) NOT NULL,
-    theme_name          VARCHAR(100),
-    product_category    VARCHAR(100),
-    site_tag            TINYINT NOT NULL DEFAULT 0,
-    product_info        JSON,
-    PRIMARY KEY (user_group, id),
-    INDEX idx_order_local_id (id),
-    UNIQUE KEY uk_order_merchant_identity (user_group,merchant_identity_key),
-    INDEX idx_create_time (create_time),
-    INDEX idx_product_host (product_host),
-    INDEX idx_order_user_group (user_group),
-    INDEX idx_order_dedupe_key (dedupe_key)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS `site_indexing_history` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `site_domain` varchar(255) NOT NULL COMMENT '站点域名',
+  `index_count` int NOT NULL DEFAULT '0' COMMENT '索引数量',
+  `product_count` int NOT NULL DEFAULT '0' COMMENT '商品数量',
+  `server_name` varchar(255) DEFAULT NULL COMMENT '采集时站点所在服务器',
+  `server_ip` varchar(45) DEFAULT NULL COMMENT '采集时站点服务器 IP',
+  `last_submitted_at` datetime DEFAULT NULL COMMENT '最近提交收录时间',
+  `recorded_at` datetime NOT NULL COMMENT '记录时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_recorded_at` (`recorded_at`),
+  KEY `idx_site_domain` (`site_domain`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='站点索引历史';
 
-CREATE TABLE IF NOT EXISTS site_indexing_history (
-    id            BIGINT AUTO_INCREMENT PRIMARY KEY,
-    site_domain   VARCHAR(255) NOT NULL,
-    index_count   INT NOT NULL DEFAULT 0,
-    product_count INT NOT NULL DEFAULT 0,
-    server_name   VARCHAR(255),
-    server_ip     VARCHAR(45),
-    last_submitted_at DATETIME,
-    recorded_at   DATETIME NOT NULL,
-    INDEX idx_recorded_at (recorded_at),
-    INDEX idx_site_domain (site_domain)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS `site_health_status` (
+  `site_domain` varchar(255) NOT NULL,
+  `status` varchar(16) NOT NULL,
+  `reason` varchar(500) NOT NULL,
+  `http_status` int DEFAULT NULL,
+  `final_url` varchar(1000) DEFAULT NULL,
+  `server_name` varchar(255) DEFAULT NULL,
+  `server_ip` varchar(45) DEFAULT NULL,
+  `admin_name` varchar(100) DEFAULT NULL,
+  `user_group` varchar(32) DEFAULT NULL,
+  `latency_ms` bigint NOT NULL DEFAULT '0',
+  `consecutive_failures` int NOT NULL DEFAULT '0',
+  `failure_since` datetime DEFAULT NULL,
+  `checked_at` datetime NOT NULL,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`site_domain`),
+  KEY `idx_health_status_checked` (`status`,`checked_at`),
+  KEY `idx_health_group_status` (`user_group`,`status`),
+  KEY `idx_health_server` (`server_ip`,`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='站点最新健康检查状态';
 
-CREATE TABLE IF NOT EXISTS scraped_data.ecommerce_products (
-    id              BIGINT AUTO_INCREMENT PRIMARY KEY,
-    sku             VARCHAR(255) NOT NULL,
-    name            VARCHAR(500),
-    description     TEXT,
-    regular_price   DECIMAL(10, 2),
-    original_price_usd DECIMAL(10, 2),
-    image_usable    TINYINT NOT NULL DEFAULT 1,
-    categories      VARCHAR(500),
-    images          TEXT,
-    cf_opingts      TEXT,
-    custom_category VARCHAR(100),
-    product_role    VARCHAR(20) NOT NULL DEFAULT 'main' COMMENT 'main-主产品 supplement-补充产品',
-    source_domain   VARCHAR(255) NOT NULL,
-    language        VARCHAR(10) DEFAULT 'en',
-    dedupe_key      VARCHAR(768),
-    created_at      DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at      DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    INDEX idx_product_created_id (created_at, id),
-    INDEX idx_product_domain_created (source_domain, created_at, id),
-    INDEX idx_product_category_created (custom_category, created_at, id),
-    INDEX idx_product_role_created (product_role, created_at, id),
-    INDEX idx_product_name_prefix (name(100)),
-    INDEX idx_product_domain_id (source_domain, id),
-    INDEX idx_product_category_id (custom_category, id),
-    INDEX idx_product_role_id (product_role, id),
-    INDEX idx_product_sku_id (sku(100), id),
-    UNIQUE KEY uk_product_domain_sku (source_domain, sku),
-    INDEX idx_product_dedupe (dedupe_key)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
-INSERT IGNORE INTO crawler_schedule_config (task_type, cron_expression, enabled) VALUES
-    ('site_crawl', '0 0 2 * * ?', 1),
-    ('site_index', '0 30 2 * * ?', 1),
-    ('order_crawl', '0 0 3 * * ?', 1);
-
-INSERT INTO selector_template (
-    name, platform, title_selector, price_selector, price_regex,
-    description_selector, images_selector, currency,
-    breadcrumb_links_selector, breadcrumb_last_selector, site_map_selector, is_system
-) SELECT
-    'WooCommerce Default', 'woocommerce',
-    '//h1[contains(@class,''product_title'')]/text() | //h1[contains(@class,''product-title'')]/text() | //main//h1/text() | //meta[@property=''og:title'']/@content',
-    '//p[contains(@class,''price'')]//*[contains(@class,''amount'')]/text() | //*[@itemprop=''price'']/@content | //meta[@property=''product:price:amount'']/@content',
-    '[\\d.,]+',
-    '//*[contains(@class,''product'') and contains(@class,''description'')]//text() | //*[@itemprop=''description'']//text() | //meta[@property=''og:description'']/@content',
-    '//*[contains(@class,''product'') and contains(@class,''gallery'')]//img/@data-large_image | //*[contains(@class,''product'') and contains(@class,''gallery'')]//img/@src | //meta[@property=''og:image'']/@content',
-    'USD',
-    '//nav[contains(@class,''breadcrumb'')]//a//text() | //*[contains(@class,''breadcrumbs'')]//a//text() | //ul[contains(@class,''breadcrumb'')]//a//text()',
-    '//nav[contains(@class,''breadcrumb'')]//*[last()]//text() | //*[contains(@class,''breadcrumbs'')]//*[last()]//text()',
-    '//*[local-name()=''sitemap'']/*[local-name()=''loc'']/text()',
-    1
-WHERE NOT EXISTS (
-    SELECT 1 FROM selector_template
-    WHERE name = 'WooCommerce Default' OR (platform = 'woocommerce' AND is_system = 1)
-);
-
-DELETE FROM crawler_runtime_config
-WHERE config_group = 'paymentApi' AND config_key = 'tenantId';
-
-INSERT INTO sys_menu
-    (id, parent_id, menu_name, menu_type, perms, path, component, icon, sort_order, status)
-VALUES
-    (15, 14, '删除商品', 2, 'dashboard:product:delete', NULL, NULL, NULL, 1, 1)
-ON DUPLICATE KEY UPDATE
-    parent_id=VALUES(parent_id), menu_name=VALUES(menu_name), menu_type=VALUES(menu_type),
-    perms=VALUES(perms), status=VALUES(status);
-
-INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 15), (2, 15);
-
-INSERT INTO sys_menu
-    (id, parent_id, menu_name, menu_type, perms, path, component, icon, sort_order, status)
-VALUES
-    (35, 2, '收入参数', 1, 'crawler:revenue:view', '/crawler/revenue-config', 'crawler/RevenueConfig', 'Money', 6, 1),
-    (36, 35, '修改收入参数', 2, 'crawler:revenue:update', NULL, NULL, NULL, 1, 1)
-ON DUPLICATE KEY UPDATE
-    parent_id=VALUES(parent_id), menu_name=VALUES(menu_name), menu_type=VALUES(menu_type),
-    perms=VALUES(perms), path=VALUES(path), component=VALUES(component), icon=VALUES(icon),
-    sort_order=VALUES(sort_order), status=VALUES(status);
-INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (1, 35), (1, 36), (2, 35), (2, 36);
-
--- 系统管理操作权限。旧库可能只有页面查看权限，补齐后端 CRUD 接口所需权限。
-INSERT INTO sys_menu
-    (id, parent_id, menu_name, menu_type, perms, path, component, icon, sort_order, status)
-VALUES
-    (52, 31, '新增用户', 2, 'system:user:create', NULL, NULL, NULL, 1, 1),
-    (53, 31, '修改用户', 2, 'system:user:update', NULL, NULL, NULL, 2, 1),
-    (54, 31, '删除用户', 2, 'system:user:delete', NULL, NULL, NULL, 3, 1),
-    (55, 31, '分配用户角色', 2, 'system:user:assign', NULL, NULL, NULL, 4, 1),
-    (56, 32, '新增角色', 2, 'system:role:create', NULL, NULL, NULL, 1, 1),
-    (57, 32, '修改角色', 2, 'system:role:update', NULL, NULL, NULL, 2, 1),
-    (58, 32, '删除角色', 2, 'system:role:delete', NULL, NULL, NULL, 3, 1),
-    (59, 32, '分配角色菜单', 2, 'system:role:assign', NULL, NULL, NULL, 4, 1),
-    (60, 33, '新增菜单', 2, 'system:menu:create', NULL, NULL, NULL, 1, 1),
-    (61, 33, '修改菜单', 2, 'system:menu:update', NULL, NULL, NULL, 2, 1),
-    (62, 33, '删除菜单', 2, 'system:menu:delete', NULL, NULL, NULL, 3, 1)
-ON DUPLICATE KEY UPDATE
-    parent_id=VALUES(parent_id), menu_name=VALUES(menu_name), menu_type=VALUES(menu_type),
-    perms=VALUES(perms), status=VALUES(status);
-INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
-SELECT 1, id FROM sys_menu WHERE id BETWEEN 52 AND 62;
-
-INSERT INTO sys_menu
-    (id, parent_id, menu_name, menu_type, perms, path, component, icon, sort_order, status)
-VALUES
-    (5, 0, '站点建设', 0, NULL, '/new-site', NULL, 'Shop', 4, 1),
-    (63, 5, '新站点管理', 1, 'newsite:list', '/new-site', 'newsite/NewSiteList', 'Plus', 1, 1),
-    (64, 63, '创建新站点', 2, 'newsite:create', NULL, NULL, NULL, 1, 1),
-    (65, 63, '修改站点状态', 2, 'newsite:status', NULL, NULL, NULL, 2, 1),
-    (66, 63, '配置 AI 服务', 2, 'newsite:config', NULL, NULL, NULL, 3, 1),
-    (67, 63, '删除新站点', 2, 'newsite:delete', NULL, NULL, NULL, 4, 1),
-    (72, 63, '管理品牌素材', 2, 'newsite:asset', NULL, NULL, NULL, 5, 1)
-ON DUPLICATE KEY UPDATE
-    parent_id=VALUES(parent_id), menu_name=VALUES(menu_name), menu_type=VALUES(menu_type),
-    perms=VALUES(perms), path=VALUES(path), component=VALUES(component), icon=VALUES(icon),
-    sort_order=VALUES(sort_order), status=VALUES(status);
-INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES
-    (1, 63), (1, 64), (1, 65), (1, 66), (1, 67), (1, 72),
-    (2, 63), (2, 64), (2, 65), (2, 66), (2, 67), (2, 72);
-
--- Editable shared catalog. Seed exactly once: deleted categories must not reappear at startup.
-CREATE TABLE IF NOT EXISTS custom_category (
- id BIGINT PRIMARY KEY AUTO_INCREMENT, parent_id BIGINT NOT NULL DEFAULT 0,
- name VARCHAR(100) NOT NULL, enabled TINYINT NOT NULL DEFAULT 1,
- sort_order INT NOT NULL DEFAULT 0, UNIQUE KEY uk_custom_category_name(name),
- KEY idx_custom_category_parent(parent_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-CREATE TABLE IF NOT EXISTS custom_category_seed (id INT PRIMARY KEY);
-INSERT IGNORE INTO custom_category(id,parent_id,name,sort_order)
-SELECT seed.id,seed.parent_id,seed.name,seed.id FROM (
-SELECT 1 AS id,0 AS parent_id,'书籍' AS name
-UNION ALL
-SELECT 2 AS id,0 AS parent_id,'五金' AS name
-UNION ALL
-SELECT 3 AS id,0 AS parent_id,'五金/硬件' AS name
-UNION ALL
-SELECT 4 AS id,3 AS parent_id,'五金工具' AS name
-UNION ALL
-SELECT 5 AS id,3 AS parent_id,'五金泵' AS name
-UNION ALL
-SELECT 6 AS id,3 AS parent_id,'五金配件' AS name
-UNION ALL
-SELECT 7 AS id,3 AS parent_id,'供暖、通风及空调' AS name
-UNION ALL
-SELECT 8 AS id,3 AS parent_id,'储罐' AS name
-UNION ALL
-SELECT 9 AS id,3 AS parent_id,'小型发动机' AS name
-UNION ALL
-SELECT 10 AS id,3 AS parent_id,'工具' AS name
-UNION ALL
-SELECT 11 AS id,3 AS parent_id,'工具配件' AS name
-UNION ALL
-SELECT 12 AS id,3 AS parent_id,'建材' AS name
-UNION ALL
-SELECT 13 AS id,3 AS parent_id,'建筑耗材' AS name
-UNION ALL
-SELECT 14 AS id,3 AS parent_id,'栅栏/围栏' AS name
-UNION ALL
-SELECT 15 AS id,3 AS parent_id,'燃料' AS name
-UNION ALL
-SELECT 16 AS id,3 AS parent_id,'燃料罐/箱' AS name
-UNION ALL
-SELECT 17 AS id,3 AS parent_id,'电动/电气用品' AS name
-UNION ALL
-SELECT 18 AS id,3 AS parent_id,'管道' AS name
-UNION ALL
-SELECT 19 AS id,3 AS parent_id,'锁与钥匙' AS name
-UNION ALL
-SELECT 20 AS id,0 AS parent_id,'交通工具/汽车/飞机/船舶' AS name
-UNION ALL
-SELECT 21 AS id,20 AS parent_id,'交通工具' AS name
-UNION ALL
-SELECT 22 AS id,20 AS parent_id,'交通工具零配件' AS name
-UNION ALL
-SELECT 23 AS id,0 AS parent_id,'体育用品' AS name
-UNION ALL
-SELECT 24 AS id,23 AS parent_id,'室内游戏' AS name
-UNION ALL
-SELECT 25 AS id,23 AS parent_id,'户外休闲' AS name
-UNION ALL
-SELECT 26 AS id,23 AS parent_id,'田径' AS name
-UNION ALL
-SELECT 27 AS id,23 AS parent_id,'运动健身' AS name
-UNION ALL
-SELECT 28 AS id,0 AS parent_id,'办公用品' AS name
-UNION ALL
-SELECT 29 AS id,28 AS parent_id,'一般办公用品' AS name
-UNION ALL
-SELECT 30 AS id,28 AS parent_id,'书籍用具' AS name
-UNION ALL
-SELECT 31 AS id,28 AS parent_id,'办公室/椅子地垫' AS name
-UNION ALL
-SELECT 32 AS id,28 AS parent_id,'办公室手推车' AS name
-UNION ALL
-SELECT 33 AS id,28 AS parent_id,'办公文具' AS name
-UNION ALL
-SELECT 34 AS id,28 AS parent_id,'办公设备' AS name
-UNION ALL
-SELECT 35 AS id,28 AS parent_id,'包装快递用品' AS name
-UNION ALL
-SELECT 36 AS id,28 AS parent_id,'名牌' AS name
-UNION ALL
-SELECT 37 AS id,28 AS parent_id,'文件整理' AS name
-UNION ALL
-SELECT 38 AS id,28 AS parent_id,'桌垫' AS name
-UNION ALL
-SELECT 39 AS id,28 AS parent_id,'演示用品' AS name
-UNION ALL
-SELECT 40 AS id,28 AS parent_id,'笔记本电脑托架' AS name
-UNION ALL
-SELECT 41 AS id,28 AS parent_id,'纸张处理' AS name
-UNION ALL
-SELECT 42 AS id,28 AS parent_id,'脉冲热封机' AS name
-UNION ALL
-SELECT 43 AS id,0 AS parent_id,'动漫' AS name
-UNION ALL
-SELECT 44 AS id,0 AS parent_id,'动物' AS name
-UNION ALL
-SELECT 45 AS id,0 AS parent_id,'动物/宠物用品' AS name
-UNION ALL
-SELECT 46 AS id,45 AS parent_id,'宠物用品' AS name
-UNION ALL
-SELECT 47 AS id,45 AS parent_id,'活体动物' AS name
-UNION ALL
-SELECT 48 AS id,0 AS parent_id,'商业/工业' AS name
-UNION ALL
-SELECT 49 AS id,48 AS parent_id,'农/畜牧/渔业专用设备' AS name
-UNION ALL
-SELECT 50 AS id,48 AS parent_id,'制造业' AS name
-UNION ALL
-SELECT 51 AS id,48 AS parent_id,'劳保/防护用品' AS name
-UNION ALL
-SELECT 52 AS id,48 AS parent_id,'医疗' AS name
-UNION ALL
-SELECT 53 AS id,48 AS parent_id,'工业仓储' AS name
-UNION ALL
-SELECT 54 AS id,48 AS parent_id,'工业仓储配件' AS name
-UNION ALL
-SELECT 55 AS id,48 AS parent_id,'广告与营销' AS name
-UNION ALL
-SELECT 56 AS id,48 AS parent_id,'建筑用品' AS name
-UNION ALL
-SELECT 57 AS id,48 AS parent_id,'影视' AS name
-UNION ALL
-SELECT 58 AS id,48 AS parent_id,'执法' AS name
-UNION ALL
-SELECT 59 AS id,48 AS parent_id,'材料处理' AS name
-UNION ALL
-SELECT 60 AS id,48 AS parent_id,'林业与伐木业' AS name
-UNION ALL
-SELECT 61 AS id,48 AS parent_id,'标识牌' AS name
-UNION ALL
-SELECT 62 AS id,48 AS parent_id,'清洁车/杂物篮' AS name
-UNION ALL
-SELECT 63 AS id,48 AS parent_id,'牙科' AS name
-UNION ALL
-SELECT 64 AS id,48 AS parent_id,'科学与实验' AS name
-UNION ALL
-SELECT 65 AS id,48 AS parent_id,'穿刺与纹身' AS name
-UNION ALL
-SELECT 66 AS id,48 AS parent_id,'美容美发业' AS name
-UNION ALL
-SELECT 67 AS id,48 AS parent_id,'自动化控制组件' AS name
-UNION ALL
-SELECT 68 AS id,48 AS parent_id,'酒店与宾馆' AS name
-UNION ALL
-SELECT 69 AS id,48 AS parent_id,'采矿与采石' AS name
-UNION ALL
-SELECT 70 AS id,48 AS parent_id,'重型机械' AS name
-UNION ALL
-SELECT 71 AS id,48 AS parent_id,'金融与保险' AS name
-UNION ALL
-SELECT 72 AS id,48 AS parent_id,'零售业' AS name
-UNION ALL
-SELECT 73 AS id,48 AS parent_id,'餐饮服务' AS name
-UNION ALL
-SELECT 74 AS id,0 AS parent_id,'婴幼儿用品' AS name
-UNION ALL
-SELECT 75 AS id,74 AS parent_id,'哺乳与喂养' AS name
-UNION ALL
-SELECT 76 AS id,74 AS parent_id,'如厕训练器' AS name
-UNION ALL
-SELECT 77 AS id,74 AS parent_id,'婴儿出行用品' AS name
-UNION ALL
-SELECT 78 AS id,74 AS parent_id,'婴儿卫生' AS name
-UNION ALL
-SELECT 79 AS id,74 AS parent_id,'婴儿安全用品' AS name
-UNION ALL
-SELECT 80 AS id,74 AS parent_id,'婴儿洗浴用品' AS name
-UNION ALL
-SELECT 81 AS id,74 AS parent_id,'婴儿玩具/活动设备' AS name
-UNION ALL
-SELECT 82 AS id,74 AS parent_id,'婴儿礼品套装' AS name
-UNION ALL
-SELECT 83 AS id,74 AS parent_id,'婴幼儿出行用品配件' AS name
-UNION ALL
-SELECT 84 AS id,74 AS parent_id,'尿布相关用品' AS name
-UNION ALL
-SELECT 85 AS id,74 AS parent_id,'襁褓/婴儿包毯' AS name
-UNION ALL
-SELECT 86 AS id,0 AS parent_id,'媒体' AS name
-UNION ALL
-SELECT 87 AS id,86 AS parent_id,'DVD 和视频' AS name
-UNION ALL
-SELECT 88 AS id,86 AS parent_id,'乐谱' AS name
-UNION ALL
-SELECT 89 AS id,86 AS parent_id,'书' AS name
-UNION ALL
-SELECT 90 AS id,86 AS parent_id,'产品说明书' AS name
-UNION ALL
-SELECT 91 AS id,86 AS parent_id,'报纸/杂志' AS name
-UNION ALL
-SELECT 92 AS id,86 AS parent_id,'木工项目计划' AS name
-UNION ALL
-SELECT 93 AS id,86 AS parent_id,'音乐' AS name
-UNION ALL
-SELECT 94 AS id,0 AS parent_id,'宗教/仪式' AS name
-UNION ALL
-SELECT 95 AS id,94 AS parent_id,'婚庆用品' AS name
-UNION ALL
-SELECT 96 AS id,94 AS parent_id,'宗教用品' AS name
-UNION ALL
-SELECT 97 AS id,94 AS parent_id,'纪念仪式用品' AS name
-UNION ALL
-SELECT 98 AS id,0 AS parent_id,'家具' AS name
-UNION ALL
-SELECT 99 AS id,98 AS parent_id,'办公家具' AS name
-UNION ALL
-SELECT 100 AS id,98 AS parent_id,'办公家具配件' AS name
-UNION ALL
-SELECT 101 AS id,98 AS parent_id,'可移动置物架' AS name
-UNION ALL
-SELECT 102 AS id,98 AS parent_id,'娱乐中心/电视柜' AS name
-UNION ALL
-SELECT 103 AS id,98 AS parent_id,'婴幼儿家具' AS name
-UNION ALL
-SELECT 104 AS id,98 AS parent_id,'家具套装' AS name
-UNION ALL
-SELECT 105 AS id,98 AS parent_id,'屏风/隔屏' AS name
-UNION ALL
-SELECT 106 AS id,98 AS parent_id,'床具与配件' AS name
-UNION ALL
-SELECT 107 AS id,98 AS parent_id,'户外家具' AS name
-UNION ALL
-SELECT 108 AS id,98 AS parent_id,'户外家具配件' AS name
-UNION ALL
-SELECT 109 AS id,98 AS parent_id,'房间隔板配件' AS name
-UNION ALL
-SELECT 110 AS id,98 AS parent_id,'搁架' AS name
-UNION ALL
-SELECT 111 AS id,98 AS parent_id,'日式床垫/折叠沙发床' AS name
-UNION ALL
-SELECT 112 AS id,98 AS parent_id,'架子配件' AS name
-UNION ALL
-SELECT 113 AS id,98 AS parent_id,'柜子/储物' AS name
-UNION ALL
-SELECT 114 AS id,98 AS parent_id,'桌子' AS name
-UNION ALL
-SELECT 115 AS id,98 AS parent_id,'桌子配件' AS name
-UNION ALL
-SELECT 116 AS id,98 AS parent_id,'椅子' AS name
-UNION ALL
-SELECT 117 AS id,98 AS parent_id,'椅子配件' AS name
-UNION ALL
-SELECT 118 AS id,98 AS parent_id,'沙发' AS name
-UNION ALL
-SELECT 119 AS id,98 AS parent_id,'沙发凳' AS name
-UNION ALL
-SELECT 120 AS id,98 AS parent_id,'沙发配件' AS name
-UNION ALL
-SELECT 121 AS id,98 AS parent_id,'蒲团/榻榻米底架' AS name
-UNION ALL
-SELECT 122 AS id,98 AS parent_id,'蒲团垫' AS name
-UNION ALL
-SELECT 123 AS id,98 AS parent_id,'长椅' AS name
-UNION ALL
-SELECT 124 AS id,0 AS parent_id,'家居与园艺' AS name
-UNION ALL
-SELECT 125 AS id,124 AS parent_id,'保险柜/保险箱' AS name
-UNION ALL
-SELECT 126 AS id,124 AS parent_id,'厨房/餐厅' AS name
-UNION ALL
-SELECT 127 AS id,124 AS parent_id,'壁炉' AS name
-UNION ALL
-SELECT 128 AS id,124 AS parent_id,'壁炉与木炉配件' AS name
-UNION ALL
-SELECT 129 AS id,124 AS parent_id,'家居用品' AS name
-UNION ALL
-SELECT 130 AS id,124 AS parent_id,'家用电器' AS name
-UNION ALL
-SELECT 131 AS id,124 AS parent_id,'家电配件' AS name
-UNION ALL
-SELECT 132 AS id,124 AS parent_id,'床上用品' AS name
-UNION ALL
-SELECT 133 AS id,124 AS parent_id,'应急准备' AS name
-UNION ALL
-SELECT 134 AS id,124 AS parent_id,'柴火炉' AS name
-UNION ALL
-SELECT 135 AS id,124 AS parent_id,'植物' AS name
-UNION ALL
-SELECT 136 AS id,124 AS parent_id,'泳池/水疗' AS name
-UNION ALL
-SELECT 137 AS id,124 AS parent_id,'浴室配件' AS name
-UNION ALL
-SELECT 138 AS id,124 AS parent_id,'照明设备' AS name
-UNION ALL
-SELECT 139 AS id,124 AS parent_id,'照明配件' AS name
-UNION ALL
-SELECT 140 AS id,124 AS parent_id,'草坪与花园' AS name
-UNION ALL
-SELECT 141 AS id,124 AS parent_id,'装饰' AS name
-UNION ALL
-SELECT 142 AS id,124 AS parent_id,'防洪、消防与可燃气体安全设备' AS name
-UNION ALL
-SELECT 143 AS id,124 AS parent_id,'雨伞/遮阳伞' AS name
-UNION ALL
-SELECT 144 AS id,124 AS parent_id,'雨伞套/盒' AS name
-UNION ALL
-SELECT 145 AS id,0 AS parent_id,'户外用品' AS name
-UNION ALL
-SELECT 146 AS id,0 AS parent_id,'机械' AS name
-UNION ALL
-SELECT 147 AS id,0 AS parent_id,'玩具/游戏' AS name
-UNION ALL
-SELECT 148 AS id,147 AS parent_id,'室外玩具设备' AS name
-UNION ALL
-SELECT 149 AS id,147 AS parent_id,'游戏' AS name
-UNION ALL
-SELECT 150 AS id,147 AS parent_id,'游戏计时器' AS name
-UNION ALL
-SELECT 151 AS id,147 AS parent_id,'玩具' AS name
-UNION ALL
-SELECT 152 AS id,147 AS parent_id,'益智玩具/游戏' AS name
-UNION ALL
-SELECT 153 AS id,0 AS parent_id,'电子产品' AS name
-UNION ALL
-SELECT 154 AS id,153 AS parent_id,'GPS 导航系统' AS name
-UNION ALL
-SELECT 155 AS id,153 AS parent_id,'GPS 配件' AS name
-UNION ALL
-SELECT 156 AS id,153 AS parent_id,'GPS跟踪设备' AS name
-UNION ALL
-SELECT 157 AS id,153 AS parent_id,'大型游戏机/街机' AS name
-UNION ALL
-SELECT 158 AS id,153 AS parent_id,'手机配件' AS name
-UNION ALL
-SELECT 159 AS id,153 AS parent_id,'打印/复印/扫描/传真' AS name
-UNION ALL
-SELECT 160 AS id,153 AS parent_id,'收费装置' AS name
-UNION ALL
-SELECT 161 AS id,153 AS parent_id,'测速雷达' AS name
-UNION ALL
-SELECT 162 AS id,153 AS parent_id,'电子游戏机' AS name
-UNION ALL
-SELECT 163 AS id,153 AS parent_id,'电子游戏机配件' AS name
-UNION ALL
-SELECT 164 AS id,153 AS parent_id,'电子配件' AS name
-UNION ALL
-SELECT 165 AS id,153 AS parent_id,'电路板和组件' AS name
-UNION ALL
-SELECT 166 AS id,153 AS parent_id,'组件' AS name
-UNION ALL
-SELECT 167 AS id,153 AS parent_id,'网络' AS name
-UNION ALL
-SELECT 168 AS id,153 AS parent_id,'航海电子设备' AS name
-UNION ALL
-SELECT 169 AS id,153 AS parent_id,'视频' AS name
-UNION ALL
-SELECT 170 AS id,153 AS parent_id,'计算机' AS name
-UNION ALL
-SELECT 171 AS id,153 AS parent_id,'通讯' AS name
-UNION ALL
-SELECT 172 AS id,153 AS parent_id,'雷达探测器' AS name
-UNION ALL
-SELECT 173 AS id,153 AS parent_id,'音频' AS name
-UNION ALL
-SELECT 174 AS id,0 AS parent_id,'相机与光学器件' AS name
-UNION ALL
-SELECT 175 AS id,174 AS parent_id,'光学器件' AS name
-UNION ALL
-SELECT 176 AS id,174 AS parent_id,'照片冲印/摄影棚器材' AS name
-UNION ALL
-SELECT 177 AS id,174 AS parent_id,'相机' AS name
-UNION ALL
-SELECT 178 AS id,174 AS parent_id,'相机与光学器件配件' AS name
-UNION ALL
-SELECT 179 AS id,0 AS parent_id,'箱包' AS name
-UNION ALL
-SELECT 180 AS id,179 AS parent_id,'公文包' AS name
-UNION ALL
-SELECT 181 AS id,179 AS parent_id,'化妆箱' AS name
-UNION ALL
-SELECT 182 AS id,179 AS parent_id,'尿布包' AS name
-UNION ALL
-SELECT 183 AS id,179 AS parent_id,'手提旅行包/运动桶包' AS name
-UNION ALL
-SELECT 184 AS id,179 AS parent_id,'旅行箱/包' AS name
-UNION ALL
-SELECT 185 AS id,179 AS parent_id,'洗漱包/盥洗包' AS name
-UNION ALL
-SELECT 186 AS id,179 AS parent_id,'箱包配件' AS name
-UNION ALL
-SELECT 187 AS id,179 AS parent_id,'背包' AS name
-UNION ALL
-SELECT 188 AS id,179 AS parent_id,'腰包' AS name
-UNION ALL
-SELECT 189 AS id,179 AS parent_id,'购物袋' AS name
-UNION ALL
-SELECT 190 AS id,179 AS parent_id,'邮差包' AS name
-UNION ALL
-SELECT 191 AS id,179 AS parent_id,'防潮箱/盒' AS name
-UNION ALL
-SELECT 192 AS id,0 AS parent_id,'艺术与娱乐' AS name
-UNION ALL
-SELECT 193 AS id,192 AS parent_id,'活动门票' AS name
-UNION ALL
-SELECT 194 AS id,192 AS parent_id,'爱好/艺术创作' AS name
-UNION ALL
-SELECT 195 AS id,192 AS parent_id,'聚会/庆典' AS name
-UNION ALL
-SELECT 196 AS id,0 AS parent_id,'软件' AS name
-UNION ALL
-SELECT 197 AS id,196 AS parent_id,'数字商品与货币' AS name
-UNION ALL
-SELECT 198 AS id,196 AS parent_id,'电子游戏软件' AS name
-UNION ALL
-SELECT 199 AS id,196 AS parent_id,'电脑软件' AS name
-) seed WHERE NOT EXISTS (SELECT 1 FROM custom_category_seed WHERE id=1);
-INSERT IGNORE INTO custom_category_seed VALUES(1);
-INSERT INTO sys_menu(id,parent_id,menu_name,menu_type,perms,path,component,icon,sort_order,status) VALUES
-(6,0,'收录数据',0,NULL,NULL,NULL,'DataLine',2,1),
-(16,6,'站点明细',1,'dashboard:site:view','/indexing/sites','dashboard/IndexingList','Document',1,1),
-(68,6,'建站者汇总',1,'dashboard:site:view','/indexing/builders','dashboard/IndexingList','User',2,1),
-(69,6,'服务器汇总',1,'dashboard:site:view','/indexing/servers','dashboard/IndexingList','Monitor',3,1),
-(70,4,'自定义分类',1,'category:list','/categories','category/CategoryList','CollectionTag',3,1),
-(71,70,'维护自定义分类',2,'category:manage',NULL,NULL,NULL,1,1)
-ON DUPLICATE KEY UPDATE parent_id=VALUES(parent_id),menu_name=VALUES(menu_name),menu_type=VALUES(menu_type),perms=VALUES(perms),path=VALUES(path),component=VALUES(component),icon=VALUES(icon),sort_order=VALUES(sort_order),status=VALUES(status);
-INSERT IGNORE INTO sys_role_menu(role_id,menu_id) SELECT role_id,6 FROM sys_role_menu WHERE menu_id=16;
-INSERT IGNORE INTO sys_role_menu(role_id,menu_id) SELECT role_id,68 FROM sys_role_menu WHERE menu_id=16;
-INSERT IGNORE INTO sys_role_menu(role_id,menu_id) SELECT role_id,69 FROM sys_role_menu WHERE menu_id=16;
-INSERT IGNORE INTO sys_role_menu(role_id,menu_id) VALUES(1,70),(1,71),(2,70),(2,71);
-INSERT IGNORE INTO sys_role_menu(role_id,menu_id) SELECT role_id,4 FROM sys_role_menu WHERE menu_id=70;
-
--- Consolidate site information and indexing into one workspace, and keep both
--- site and indexing trigger permissions under one synchronization page.
-INSERT IGNORE INTO sys_role_menu(role_id,menu_id)
-SELECT role_id,12 FROM sys_role_menu WHERE menu_id IN (16,68,69);
-INSERT IGNORE INTO sys_role_menu(role_id,menu_id)
-SELECT role_id,21 FROM sys_role_menu WHERE menu_id=22;
-UPDATE sys_menu SET menu_name='站点与收录', path='/dashboard/sites', component='dashboard/SiteList', status=1 WHERE id=12;
-UPDATE sys_menu SET status=0 WHERE id IN (6,16,68,69);
-UPDATE sys_menu SET menu_name='站点与收录同步', path='/crawler/site', component='crawler/SiteCrawler', status=1 WHERE id=21;
-UPDATE sys_menu SET status=0 WHERE id=22;
-UPDATE sys_menu SET parent_id=21, sort_order=2 WHERE id=26;
-
--- The order crawler now lives on the same synchronization page.  Keep menu
--- 23 as a button permission so existing order-view role assignments survive.
-INSERT IGNORE INTO sys_role_menu(role_id,menu_id)
-SELECT role_id,21 FROM sys_role_menu WHERE menu_id=23;
-UPDATE sys_menu SET menu_name='站点、收录与订单同步', path='/crawler/site', component='crawler/SiteCrawler', status=1 WHERE id=21;
-UPDATE sys_menu SET parent_id=21, menu_name='查看订单同步', menu_type=2, perms='crawler:order:view', path=NULL, component=NULL, sort_order=3, status=1 WHERE id=23;
-UPDATE sys_menu SET parent_id=21, sort_order=4 WHERE id=27;
-UPDATE sys_menu SET parent_id=21, sort_order=5 WHERE id=51;
-
--- Commission rates are fixed business rules and are no longer configurable.
-DELETE FROM crawler_runtime_config
-WHERE config_group='revenue'
-  AND config_key IN ('leaderCommissionRate','commissionTiers','batchSiteCommissionRate');
-
--- Administrator-managed chat robot notification channels.
-CREATE TABLE IF NOT EXISTS sys_notification_channel (
-    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(100) NOT NULL,
-    platform VARCHAR(20) NOT NULL,
-    webhook_url VARCHAR(2000) NOT NULL,
-    signing_secret VARCHAR(2000) NULL,
-    message_template VARCHAR(4000) NULL,
-    enabled TINYINT NOT NULL DEFAULT 1,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    INDEX idx_notification_enabled (enabled, platform)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-INSERT INTO sys_menu(id,parent_id,menu_name,menu_type,perms,path,component,icon,sort_order,status) VALUES
-(73,3,'通知配置',1,'system:notification:view','/system/notification','system/NotificationConfig','Bell',4,1),
-(74,73,'管理通知机器人',2,'system:notification:manage',NULL,NULL,NULL,1,1),
-(75,73,'测试通知机器人',2,'system:notification:test',NULL,NULL,NULL,2,1)
-ON DUPLICATE KEY UPDATE parent_id=VALUES(parent_id),menu_name=VALUES(menu_name),menu_type=VALUES(menu_type),perms=VALUES(perms),path=VALUES(path),component=VALUES(component),icon=VALUES(icon),sort_order=VALUES(sort_order),status=VALUES(status);
-UPDATE sys_menu SET sort_order=5 WHERE id=34;
-INSERT IGNORE INTO sys_role_menu(role_id,menu_id)
-SELECT r.id,m.id FROM sys_role r CROSS JOIN sys_menu m WHERE r.role_code='ROLE_ADMIN' AND m.id IN(73,74,75);
-
--- Manual special-channel order imports
-CREATE TABLE IF NOT EXISTS special_channel_orders (
-    order_key VARCHAR(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL PRIMARY KEY COMMENT '平台订单号，保留完整文本',
-    admin_name VARCHAR(100) NOT NULL COMMENT 'Excel 建站人',
-    user_group VARCHAR(32) NOT NULL,
-    submitted_at DATETIME NOT NULL COMMENT 'Excel 提交时间，按业务本地时间统计',
-    domain VARCHAR(255) NOT NULL DEFAULT '',
-    import_token CHAR(36) NOT NULL COMMENT '用于准确反馈本次实际新增笔数',
-    imported_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    KEY idx_special_owner_date (admin_name, submitted_at),
-    KEY idx_special_group_date (user_group, submitted_at),
-    KEY idx_special_import_token (import_token)
+CREATE TABLE IF NOT EXISTS `sys_notification_channel` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `platform` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `webhook_url` varchar(2000) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `signing_secret` varchar(2000) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `message_template` varchar(4000) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `enabled` tinyint NOT NULL DEFAULT '1',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_notification_enabled` (`enabled`,`platform`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Shared by tasks using the same Admin API account; never creates payment orders.
-CREATE TABLE IF NOT EXISTS order_channel_cache (
-    source_key CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
-    remote_id BIGINT NOT NULL,
-    submitted_at DATETIME NOT NULL,
-    domain VARCHAR(255) COLLATE utf8mb4_bin NOT NULL DEFAULT '',
-    merchant_order_num VARCHAR(128) COLLATE utf8mb4_bin NOT NULL DEFAULT '',
-    payment_channel VARCHAR(100) COLLATE utf8mb4_bin NOT NULL DEFAULT '',
-    platform_order_num VARCHAR(128) COLLATE utf8mb4_bin NOT NULL DEFAULT '',
-    PRIMARY KEY (source_key,remote_id),
-    KEY idx_channel_cache_match (source_key,domain,merchant_order_num)
+CREATE TABLE IF NOT EXISTS `special_channel_orders` (
+  `order_key` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT '平台订单号，保留完整文本',
+  `admin_name` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Excel 建站人',
+  `user_group` varchar(32) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `submitted_at` datetime NOT NULL COMMENT 'Excel 提交时间，按业务本地时间统计',
+  `domain` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+  `import_token` char(36) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '用于准确反馈本次实际新增笔数',
+  `imported_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`order_key`),
+  KEY `idx_special_owner_date` (`admin_name`,`submitted_at`),
+  KEY `idx_special_group_date` (`user_group`,`submitted_at`),
+  KEY `idx_special_import_token` (`import_token`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `order_channel_cache` (
+  `source_key` char(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `remote_id` bigint NOT NULL,
+  `submitted_at` datetime NOT NULL,
+  `domain` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
+  `merchant_order_num` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
+  `payment_channel` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
+  `platform_order_num` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
+  PRIMARY KEY (`source_key`,`remote_id`),
+  KEY `idx_channel_cache_match` (`source_key`,`domain`,`merchant_order_num`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+SET FOREIGN_KEY_CHECKS=1;
+
+INSERT IGNORE INTO sys_role(id,role_name,role_code,status) VALUES (1,'管理员','ROLE_ADMIN',1),(2,'运营人员','ROLE_OPERATOR',1),(3,'普通用户','ROLE_USER',1);
+
+INSERT IGNORE INTO sys_user(id,username,password,nickname,status) VALUES (1,'admin','$2a$10$dTgm6d5qREmehuLVt8T7oe.XUuwjlSbCR4bTEuM1Mc5D9ROTdfw0W','系统管理员',1);
+
+INSERT IGNORE INTO sys_user_role(user_id,role_id) VALUES (1,1);
+
+INSERT IGNORE INTO sys_menu(id,parent_id,menu_name,menu_type,perms,path,component,icon) VALUES
+(1,0,'数据看板',0,NULL,NULL,NULL,'DataBoard'),
+(11,1,'概览',1,'dashboard:overview','/dashboard/overview','dashboard/Overview','DataBoard'),
+(12,1,'站点与收录',1,'dashboard:site:view','/dashboard/sites','dashboard/SiteList','Link'),
+(13,1,'订单列表',1,'dashboard:order:view','/dashboard/orders','dashboard/OrderList','Tickets'),
+(76,1,'站点健康检查',1,'crawler:health:view','/dashboard/site-health','crawler/SiteHealth','Monitor'),
+(2,0,'数据同步',0,NULL,NULL,NULL,'RefreshRight'),
+(21,2,'站点、收录与订单同步',1,'crawler:site:start','/crawler/site','crawler/SiteCrawler','RefreshRight'),
+(35,2,'收入参数',1,'crawler:revenue:view','/crawler/revenue-config','crawler/RevenueConfig','Money'),
+(24,2,'任务历史',1,'crawler:history:view','/crawler/history','crawler/TaskHistory','Tickets'),
+(28,2,'计划任务',1,'crawler:schedule:view','/crawler/schedule','crawler/ScheduleTask','Timer'),
+(3,0,'系统管理',0,NULL,NULL,NULL,'Setting'),
+(31,3,'用户管理',1,'system:user:list','/system/user','system/UserList','User'),
+(32,3,'角色管理',1,'system:role:list','/system/role','system/RoleList','UserFilled'),
+(33,3,'菜单管理',1,'system:menu:list','/system/menu','system/MenuTree','Menu'),
+(73,3,'通知配置',1,'system:notification:view','/system/notification','system/NotificationConfig','Bell'),
+(34,3,'操作日志',1,'system:log:view','/system/log','system/OperationLog','Document'),
+(2000,21,'crawler:collect:start',2,'crawler:collect:start',NULL,NULL,NULL),
+(2001,21,'crawler:order:config',2,'crawler:order:config',NULL,NULL,NULL),
+(2002,21,'crawler:order:start',2,'crawler:order:start',NULL,NULL,NULL),
+(2003,21,'crawler:order:view',2,'crawler:order:view',NULL,NULL,NULL),
+(2004,35,'crawler:revenue:update',2,'crawler:revenue:update',NULL,NULL,NULL),
+(2005,21,'crawler:schedule:trigger',2,'crawler:schedule:trigger',NULL,NULL,NULL),
+(2006,21,'crawler:schedule:update',2,'crawler:schedule:update',NULL,NULL,NULL),
+(2007,21,'crawler:site:config:update',2,'crawler:site:config:update',NULL,NULL,NULL),
+(2008,21,'crawler:task:control',2,'crawler:task:control',NULL,NULL,NULL),
+(2009,21,'crawler:task:delete',2,'crawler:task:delete',NULL,NULL,NULL),
+(2010,3,'system:menu:create',2,'system:menu:create',NULL,NULL,NULL),
+(2011,3,'system:menu:delete',2,'system:menu:delete',NULL,NULL,NULL),
+(2012,3,'system:menu:update',2,'system:menu:update',NULL,NULL,NULL),
+(2013,3,'system:notification:manage',2,'system:notification:manage',NULL,NULL,NULL),
+(2014,3,'system:notification:test',2,'system:notification:test',NULL,NULL,NULL),
+(2015,3,'system:role:assign',2,'system:role:assign',NULL,NULL,NULL),
+(2016,3,'system:role:create',2,'system:role:create',NULL,NULL,NULL),
+(2017,3,'system:role:delete',2,'system:role:delete',NULL,NULL,NULL),
+(2018,3,'system:role:update',2,'system:role:update',NULL,NULL,NULL),
+(2019,3,'system:user:assign',2,'system:user:assign',NULL,NULL,NULL),
+(2020,3,'system:user:create',2,'system:user:create',NULL,NULL,NULL),
+(2021,3,'system:user:delete',2,'system:user:delete',NULL,NULL,NULL),
+(2022,3,'system:user:update',2,'system:user:update',NULL,NULL,NULL);
+
+SET NAMES utf8mb4;
+
+INSERT INTO sys_menu (parent_id, menu_name, menu_type, perms, path, component, icon, sort_order)
+SELECT 1, '站点订单排行', 1, 'dashboard:order:view', '/dashboard/site-order-ranking', 'dashboard/SiteOrderRanking', 'Histogram', 4
+WHERE NOT EXISTS (SELECT 1 FROM sys_menu WHERE path = '/dashboard/site-order-ranking');
+
+-- Inherit access from the existing order-list menu, including custom roles.
+INSERT IGNORE INTO sys_role_menu (role_id, menu_id)
+SELECT DISTINCT rm.role_id, ranking.id
+FROM sys_role_menu rm
+JOIN sys_menu orders ON orders.id = rm.menu_id AND orders.path = '/dashboard/orders'
+CROSS JOIN sys_menu ranking
+WHERE ranking.path = '/dashboard/site-order-ranking';
+
+INSERT IGNORE INTO sys_role_menu(role_id,menu_id) SELECT 1,id FROM sys_menu WHERE status=1;
+
+INSERT IGNORE INTO crawler_schedule_config(task_type,cron_expression,enabled) VALUES ('site_crawl','0 0 */6 * * ?',1),('site_index','0 0 0 * * ?',1),('order_crawl','0 0 */6 * * ?',1);
+
+-- Legacy rows and business tables remain available for a separate Studio migration.
+UPDATE sys_menu SET status=0 WHERE id IN (4,5,14,15,41,42,63,70,71) OR
+    path IN ('/dashboard/products','/crawler/site-config','/crawler/selector-template','/categories','/new-site') OR
+    perms LIKE 'dashboard:product:%' OR perms LIKE 'crawler:site:config:%' OR perms LIKE 'selector:%' OR perms LIKE 'newsite:%' OR perms LIKE 'category:%';
+
+
+CREATE TABLE IF NOT EXISTS schema_migrations(version VARCHAR(255) PRIMARY KEY,applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT IGNORE INTO schema_migrations(version)
+SELECT version FROM (
+SELECT '20260726_add_task_progress.sql' AS version
+UNION ALL
+SELECT '20260812_expand_product_engines.sql'
+UNION ALL
+SELECT '20260812_split_crawler_navigation.sql'
+UNION ALL
+SELECT '20260813_add_task_crawl_log.sql'
+UNION ALL
+SELECT '20260813_add_user_group.sql'
+UNION ALL
+SELECT '20260813_split_order_platforms.sql'
+UNION ALL
+SELECT '20260814_add_normal_user_permissions.sql'
+UNION ALL
+SELECT '20260814_normalize_product_category_labels.sql'
+UNION ALL
+SELECT '20260814_optimize_product_queries.sql'
+UNION ALL
+SELECT '20260814_rename_data_source_navigation.sql'
+UNION ALL
+SELECT '20260816_add_user_data_scope.sql'
+UNION ALL
+SELECT '20260816_fix_system_management.sql'
+UNION ALL
+SELECT '20260817_add_order_product_info.sql'
+UNION ALL
+SELECT '20260817_add_schedule_task_menu.sql'
+UNION ALL
+SELECT '20260817_fix_sys_menu_encoding.sql'
+UNION ALL
+SELECT '20260817_normalize_crawler_schedules.sql'
+UNION ALL
+SELECT '20260817_restore_product_collection_menu.sql'
+UNION ALL
+SELECT '20260818_add_product_dedupe_key.sql'
+UNION ALL
+SELECT '20260818_add_product_role_and_product_filters.sql'
+UNION ALL
+SELECT '20260818_expand_user_scope_and_revenue.sql'
+UNION ALL
+SELECT '20260818_restore_dashboard_navigation.sql'
+UNION ALL
+SELECT '20260819_add_new_site_module.sql'
+UNION ALL
+SELECT '20260819_extend_new_site_ai_config.sql'
+UNION ALL
+SELECT '20260819_extend_new_site_categories.sql'
+UNION ALL
+SELECT '20260826_add_order_card_number.sql'
+UNION ALL
+SELECT '20260826_add_site_domain_applied_at.sql'
+UNION ALL
+SELECT '20260826_add_site_server_ip_builder.sql'
+UNION ALL
+SELECT '20260826_extend_site_index_metadata.sql'
+UNION ALL
+SELECT '20260827_add_new_site_delete_permission.sql'
+UNION ALL
+SELECT '20260827_fix_product_site_identity.sql'
+UNION ALL
+SELECT '20260827_product_quality.sql'
+UNION ALL
+SELECT '20260827_product_workspace_indexes.sql'
+UNION ALL
+SELECT '20260827_shared_categories_indexing.sql'
+UNION ALL
+SELECT '20260827_utf8_category_repair.sql'
+UNION ALL
+SELECT '20260901_add_new_site_assets.sql'
+UNION ALL
+SELECT '20260901_split_task_crawl_logs.sql'
+UNION ALL
+SELECT '20260909_add_order_shipping_identity.sql'
+UNION ALL
+SELECT '20260909_fix_new_site_asset_permission.sql'
+UNION ALL
+SELECT '20260911_add_site_classification_and_batch_commission.sql'
+UNION ALL
+SELECT '20260912_optimize_data_sync_tasks.sql'
+UNION ALL
+SELECT '20260917_consolidate_site_workspaces.sql'
+UNION ALL
+SELECT '20260918_integrate_order_sync.sql'
+UNION ALL
+SELECT '20260918_make_commission_rules_fixed.sql'
+UNION ALL
+SELECT '20260919_harden_system_management.sql'
+UNION ALL
+SELECT '20260920_add_notification_channels.sql'
+UNION ALL
+SELECT '20260921_add_notification_templates.sql'
+UNION ALL
+SELECT '20260921_move_custom_category.sql'
+UNION ALL
+SELECT '20260922_add_site_login_credentials.sql'
+UNION ALL
+SELECT '20260924_add_shared_field_scope.sql'
+UNION ALL
+SELECT '20260925_add_site_health_monitor.sql'
+UNION ALL
+SELECT '20260925_add_site_health_user_notice.sql'
+UNION ALL
+SELECT '20260927_move_site_health_to_dashboard.sql'
+UNION ALL
+SELECT '20261001_manual_admin_site_health.sql'
+UNION ALL
+SELECT '20261008_preserve_retired_site_orders.sql'
+UNION ALL
+SELECT '20261019_add_order_fraud_reviews.sql'
+UNION ALL
+SELECT '20261027_add_order_platform_risk.sql'
+UNION ALL
+SELECT '20261027_add_order_risk_alarm_code.sql'
+UNION ALL
+SELECT '20261102_add_special_channel_orders.sql'
+UNION ALL
+SELECT '20261103_discard_special_channel_domains.sql'
+UNION ALL
+SELECT '20261103_incremental_order_channel_cache.sql'
+UNION ALL
+SELECT '20261103_order_channel_enrichment.sql'
+UNION ALL
+SELECT '20261104_merchant_order_identity.sql'
+) included_migrations WHERE @cyberflow_fresh_baseline = 1;

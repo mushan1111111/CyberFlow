@@ -116,12 +116,7 @@
         </dependency>
 
         <!-- Redis (product crawl fingerprint cleanup) -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-data-redis</artifactId>
-        </dependency>
-
-        <!-- Real .xlsx product exports -->
+<!-- Real .xlsx product exports -->
         <dependency>
             <groupId>org.apache.poi</groupId>
             <artifactId>poi-ooxml</artifactId>

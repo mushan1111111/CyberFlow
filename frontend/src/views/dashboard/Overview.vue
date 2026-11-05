@@ -3,7 +3,7 @@
     <PageHeader
       eyebrow="OPERATIONS CENTER"
       title="运营总览"
-      description="聚合站点、商品、订单与采集数据，快速判断今日经营状态"
+      description="聚合站点、订单与运营同步数据，快速判断今日经营状态"
     >
       <template #actions>
         <el-segmented v-if="isAdmin" v-model="userGroup" :options="groupOptions" @change="loadDashboard" />

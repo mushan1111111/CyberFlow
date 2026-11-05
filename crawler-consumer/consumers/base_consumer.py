@@ -16,7 +16,6 @@ from pika.exceptions import AMQPConnectionError, ChannelClosedByBroker
 from config import (
     EXCHANGE_TASKS,
     QUEUE_ORDER_CRAWL,
-    QUEUE_PRODUCT_CRAWL,
     QUEUE_SITE_CRAWL,
     QUEUE_TASK_RESULT,
 )
@@ -27,7 +26,6 @@ RK_DEAD = "crawler.task.dead"
 QUEUE_BINDINGS = {
     QUEUE_SITE_CRAWL: "crawler.task.site",
     QUEUE_ORDER_CRAWL: "crawler.task.order",
-    QUEUE_PRODUCT_CRAWL: "crawler.task.product",
     QUEUE_TASK_RESULT: "crawler.task.result",
 }
 

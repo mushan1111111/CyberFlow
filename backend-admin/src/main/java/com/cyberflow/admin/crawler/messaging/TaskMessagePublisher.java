@@ -150,36 +150,9 @@ public class TaskMessagePublisher {
      * @param triggeredBy  触发者用户 ID
      * @return 生成的任务唯一标识（UUID）
      */
-    public String publishProductCrawl(Long siteConfigId, String domain, String type,
-                                      String category, String productRole, Long triggeredBy) {
-        return publishProductCrawl(createTaskId(), siteConfigId, domain, type, category, productRole, triggeredBy);
-    }
 
-    public String publishProductCrawl(String taskId, Long siteConfigId, String domain, String type,
-                                      String category, String productRole, Long triggeredBy) {
-        return publishProductCrawl(taskId, siteConfigId, domain, type, category, productRole, triggeredBy, Map.of());
-    }
 
-    public String publishProductCrawl(String taskId, Long siteConfigId, String domain, String type,
-                                      String category, String productRole, Long triggeredBy,
-                                      Map<String, Object> crawlOptions) {
-        Map<String, Object> message = Map.of(
-            "task_id", taskId,
-            "type", "product_crawl",
-            "trigger", "manual",
-            "triggered_by", String.valueOf(triggeredBy),
-            "timestamp", Instant.now().toString(),
-            "payload", Map.of(
-                "site_config_id", siteConfigId,
-                "domain", domain,
-                "type", type,
-                "category", category,
-                "product_role", productRole == null || productRole.isBlank() ? "main" : productRole,
-                "crawl_options", crawlOptions
-            )
-        );
-        rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE_TASKS, RabbitMQConfig.RK_PRODUCT, message);
-        log.info("Published product crawl task: {}", taskId);
-        return taskId;
-    }
+
+
+
 }

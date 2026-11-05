@@ -65,13 +65,12 @@ test('notification robots are protected, masked and testable from system managem
   assert.match(layout, /\/system\/notification/)
 })
 
-test('custom categories are grouped under product collection', async () => {
+test('operations navigation excludes the extracted collection and site-building modules', async () => {
   const [layout, router] = await Promise.all([
     source('../src/views/layout/index.vue'),
     source('../src/router/index.js'),
   ])
-  const productSection = layout.match(/menuName: '商品采集'[\s\S]*?menuName: '站点建设'/)?.[0] || ''
-  assert.match(productSection, /menuName: '自定义分类'/)
-  assert.doesNotMatch(layout, /\{ id:70, menuName:'自定义分类'/)
-  assert.match(router, /title:'自定义分类', section:'商品采集'/)
+  assert.doesNotMatch(layout, /menuName: '(商品采集|站点建设|自定义分类|商品列表)'/)
+  assert.doesNotMatch(router, /views\/(newsite|category)|views\/dashboard\/ProductList|views\/crawler\/(SiteConfig|SelectorTemplate)/)
+  assert.match(layout, /Object\.hasOwn\(routePermissions,path\)/)
 })

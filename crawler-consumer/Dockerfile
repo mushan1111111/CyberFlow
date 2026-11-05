@@ -1,7 +1,5 @@
 FROM python:3.12-slim
-
 WORKDIR /app
-
 # Use a local HTTPS mirror for both Debian packages and security updates.
 # Override the mirror URLs with --build-arg when building outside China.
 ARG DEBIAN_MIRROR=https://mirrors.tuna.tsinghua.edu.cn/debian
@@ -15,29 +13,14 @@ RUN sed -E -i \
         > /etc/apt/apt.conf.d/80-network-retries \
     && apt-get -o APT::Update::Error-Mode=any update \
     && apt-get install -y --no-install-recommends \
-    ca-certificates gcc libxml2-dev libxslt-dev \
+    ca-certificates \
     && rm -rf /var/lib/apt/lists/*
-
-# Python deps
 COPY crawler-consumer/requirements.txt .
 ARG PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
-RUN pip install --no-cache-dir -r requirements.txt \
-    --prefer-binary --index-url "${PIP_INDEX_URL}"
-
-# Consumer code
-COPY crawler-consumer/config.py .
-COPY crawler-consumer/main.py .
+RUN pip install --no-cache-dir -r requirements.txt --prefer-binary --index-url "${PIP_INDEX_URL}"
+COPY crawler-consumer/config.py crawler-consumer/main.py ./
 COPY crawler-consumer/consumers/ consumers/
 COPY crawler-consumer/crawlers/ crawlers/
 COPY crawler-consumer/db/ db/
-
-# Scrapy project (subprocess target)
-COPY crawler-service/app/crawler/ecommerce_spider/ scrapy_app/
-
-# Override scrapy path for Docker
-ENV SCRAPY_PROJECT_PATH=/app/scrapy_app
 ENV PYTHONUNBUFFERED=1 PYTHONIOENCODING=utf-8 PYTHONDONTWRITEBYTECODE=1
-
-RUN PYTHONPATH=/app/scrapy_app python -m ecommerce_spider.check_runtime
-
 CMD ["python", "main.py"]

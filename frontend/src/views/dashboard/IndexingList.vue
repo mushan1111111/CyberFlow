@@ -43,7 +43,7 @@
         </div>
         <div v-if="advanced" class="filter-grid advanced-grid">
           <el-form-item label="主题"><el-input v-model="filters.themeName" clearable placeholder="站点主题" /></el-form-item>
-          <el-form-item label="商品分类"><el-input v-model="filters.productCategory" clearable placeholder="商品分类" /></el-form-item>
+          <el-form-item label="站点分类"><el-input v-model="filters.productCategory" clearable placeholder="输入分类明细关键词" /></el-form-item>
           <el-form-item label="建站日期"><el-date-picker v-model="filters.siteDateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始" end-placeholder="结束" /></el-form-item>
           <el-form-item label="收录更新日期"><el-date-picker v-model="filters.updatedDateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始" end-placeholder="结束" /></el-form-item>
           <el-form-item label="Sitemap 提交日期"><el-date-picker v-model="filters.submittedDateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始" end-placeholder="结束" /></el-form-item>
@@ -68,6 +68,7 @@
       <el-table :data="rows" v-loading="loading" :max-height="640" stripe empty-text="暂无匹配的站点数据">
         <template v-if="dimension === 'site'">
           <el-table-column prop="site_domain" label="站点域名" min-width="220" :fixed="isNarrow ? false : true" show-overflow-tooltip />
+          <el-table-column label="站点分类" min-width="180" show-overflow-tooltip><template #default="{ row }">{{ formatSiteCategories(row.cat_names, row.product_category) }}</template></el-table-column>
           <el-table-column label="收录状态" width="160" align="right">
             <template #default="{ row }"><div class="index-value"><strong>{{ row.index_updated_at ? number(row.index_count) : '未采集' }}</strong><el-tag v-if="row.index_updated_at" :type="changeTone(row.index_change)" effect="plain" size="small">{{ signed(row.index_change) }}</el-tag></div></template>
           </el-table-column>
@@ -116,7 +117,7 @@
             <el-descriptions-item label="登录账户">{{ drawerSite.wp_admin_user || '—' }}</el-descriptions-item>
             <el-descriptions-item label="登录密码"><div class="credential-password"><span>{{ passwordText(drawerSite) }}</span><el-button v-if="drawerSite.wp_admin_user_pwd" link type="primary" @click="togglePassword(drawerSite)">{{ passwordVisible(drawerSite) ? '隐藏' : '显示' }}</el-button></div></el-descriptions-item>
             <el-descriptions-item label="主题">{{ drawerSite.theme_name || '—' }}</el-descriptions-item>
-            <el-descriptions-item label="商品分类">{{ formatSiteCategories(null, drawerSite.product_category) }}</el-descriptions-item>
+            <el-descriptions-item label="站点分类">{{ formatSiteCategories(drawerSite.cat_names, drawerSite.product_category) }}</el-descriptions-item>
             <el-descriptions-item label="域名申请">{{ date(drawerSite.domain_applied_at) }}</el-descriptions-item>
             <el-descriptions-item label="建站时间">{{ date(drawerSite.created_at) }}</el-descriptions-item>
             <el-descriptions-item label="Sitemap 提交">{{ date(drawerSite.last_submitted_at) }}</el-descriptions-item>
