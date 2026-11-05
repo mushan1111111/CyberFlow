@@ -4,6 +4,7 @@ import com.cyberflow.admin.common.*;
 import com.cyberflow.admin.crawler.config.controller.CrawlerConfigController;
 import com.cyberflow.admin.crawler.config.service.CrawlerConfigService;
 import com.cyberflow.admin.crawler.service.CrawlerService;
+import com.cyberflow.admin.crawler.siteaccount.service.SiteAccountSyncService;
 import com.cyberflow.admin.dashboard.controller.OrderChannelController;
 import com.cyberflow.admin.dashboard.mapper.RevenueMapper;
 import org.junit.jupiter.api.*;
@@ -35,7 +36,7 @@ class ChannelVisibilityControllerTest {
         @Bean DataScopeService scopes() {return mock(DataScopeService.class);}
         @Bean RevenueMapper mapper() {return mock(RevenueMapper.class);}
         @Bean CrawlerConfigController configController(CrawlerConfigService config,DataScopeService scope) {
-            return new CrawlerConfigController(config,mock(CrawlerService.class),scope);
+            return new CrawlerConfigController(config,mock(CrawlerService.class),mock(SiteAccountSyncService.class),scope);
         }
         @Bean OrderChannelController channelController(RevenueMapper mapper) {return new OrderChannelController(mapper);}
     }
