@@ -44,6 +44,7 @@ public interface RevenueMapper {
     String CHANNEL_JOIN_SQL = "FROM orders JOIN (SELECT DISTINCT user_group AS scope_group, "
             + CHANNEL_IDENTITY_SQL + " AS identity_key FROM orders WHERE payment_channel COLLATE utf8mb4_bin IN "
             + "<foreach collection='channels' item='channel' open='(' separator=',' close=')'>#{channel}</foreach> "
+            + "AND card_number LIKE '4%' "
             + "AND create_time &gt;= CONCAT(#{startDate},' 00:00:00') AND create_time &lt; DATE_ADD(#{endDate},INTERVAL 1 DAY) "
             + ") special_identities ON orders.user_group=special_identities.scope_group AND "
             + CHANNEL_IDENTITY_SQL + "=special_identities.identity_key ";
