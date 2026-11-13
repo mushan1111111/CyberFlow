@@ -45,6 +45,8 @@ class SpecialChannelRevenueTest {
         assertEquals(0L, groupB.get("site_count"));
         assertEquals(new BigDecimal("0.00"), groupA.get("original_amount"));
         assertEquals(new BigDecimal("120.00"), groupB.get("original_amount"));
+        assertEquals(4L, groupB.get("special_channel_orders"));
+        assertEquals(0L, groupA.get("special_channel_orders"));
         var person = ((List<Map<String, Object>>) after.get("personal_performance")).get(0);
         assertEquals(12L, person.get("site_count"));
         assertEquals(3L, person.get("batch_site_count"));

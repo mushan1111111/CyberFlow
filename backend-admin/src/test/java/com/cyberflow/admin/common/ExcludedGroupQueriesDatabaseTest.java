@@ -33,7 +33,7 @@ class ExcludedGroupQueriesDatabaseTest {
                 merchant = rows.getString(4); domain = rows.getString(5);
             }
             var rows = session.getMapper(OrderMapper.class).listOrdersFiltered(
-                    merchant,null,group,domain,null,null,null,null,null,null,0,100,null,null);
+                    merchant,null,group,domain,null,null,null,null,null,null,0,100,null,null, null, null, null, null);
             var row = rows.stream().filter(item -> String.valueOf(id).equals(String.valueOf(item.get("id"))))
                     .findFirst().orElseThrow();
             assertTrue(row.containsKey("payment_channel"), "Order list SQL must select the stored payment channel");

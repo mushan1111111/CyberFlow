@@ -226,7 +226,7 @@ public class RevenueSummaryService {
             }
 
             Map<String, Map<String, Object>> channelTotals = new HashMap<>();
-            if (!policy.specialChannels().isEmpty()) {
+            if (policy.automaticChannelPricingEnabled() && !policy.specialChannels().isEmpty()) {
                 for (Map<String, Object> row : revenueMapper.groupChannelOrderStats(
                         userGroup, null, List.of(), effectiveStart, effectiveEnd, policy.specialChannels())) {
                     channelTotals.put(text(row, "user_group"), row);
@@ -270,6 +270,9 @@ public class RevenueSummaryService {
                 item.put("site_count", sites);
                 item.put("deduplicated_orders", orders);
                 item.put("valid_deduplicated_orders", validOrders);
+                item.put("special_channel_orders", policy.automaticChannelPricingEnabled()
+                        ? number(channels.get("special_orders")).longValue()
+                        : members.stream().mapToLong(a -> a.specialOrders).sum());
                 item.put("valid_ordered_site_count", validOrderedSites);
                 item.put("original_amount", money(originalAmount));
                 item.put("leader_personal_amount", money(leaderPersonalAmount));
@@ -314,7 +317,7 @@ public class RevenueSummaryService {
             stats.successfulOrders += number(row.get("successful_orders")).longValue();
             stats.successfulAmount = stats.successfulAmount.add(number(row.get("successful_amount")));
         }
-        if (!policy.specialChannels().isEmpty()) {
+        if (policy.automaticChannelPricingEnabled() && !policy.specialChannels().isEmpty()) {
             for (Map<String, Object> row : revenueMapper.domainChannelOrderStats(
                     null, ownerName, teacherSuffixes, effectiveStart, effectiveEnd, policy.specialChannels())) {
                 DomainOrderStats stats = domainOrders.computeIfAbsent(domain(text(row, "product_host")), ignored -> new DomainOrderStats());
@@ -399,6 +402,7 @@ public class RevenueSummaryService {
         parameters.put("special_channel_success_rate", SpecialChannelImportService.SUCCESS_RATE);
         parameters.put("special_channel_order_amount", policy.orderAmount());
         parameters.put("special_channel_settlement_mode", policy.mode());
+        parameters.put("special_channel_source", policy.source());
         if (scope.administrator()) parameters.put("special_channels", policy.specialChannels());
         parameters.put("excluded_user_groups", policy.excludedGroups());
         if (scope.administrator()) parameters.put("leader_commission_rate", LEADER_COMMISSION_RATE);
@@ -481,7 +485,7 @@ public class RevenueSummaryService {
             stats.categoryOrderedSites.merge(categoryName(row.get("category_name")),
                     number(row.get("ordered_site_count")).longValue(), Long::sum);
         }
-        if (!policy.specialChannels().isEmpty()) {
+        if (policy.automaticChannelPricingEnabled() && !policy.specialChannels().isEmpty()) {
             for (Map<String, Object> row : revenueMapper.adminChannelOrderStats(
                     userGroup, ownerName, teacherSuffixes, startDate, endDate, policy.specialChannels())) {
                 AccountStats stats = accounts.computeIfAbsent(
@@ -498,6 +502,7 @@ public class RevenueSummaryService {
                 stats.successfulOrders -= number(row.get("paid_orders")).longValue();
             }
         }
+        if (!policy.automaticChannelPricingEnabled()) {
         for (Map<String, Object> row : revenueMapper.specialChannelStats(
                 userGroup, ownerName, teacherSuffixes, startDate, endDate)) {
             AccountStats stats = accounts.computeIfAbsent(
@@ -509,6 +514,7 @@ public class RevenueSummaryService {
             BigDecimal amount = policy.specialAmount(count);
             stats.specialAmount = stats.specialAmount.add(amount);
             stats.originalAmount = stats.originalAmount.add(amount);
+        }
         }
         return accounts;
     }

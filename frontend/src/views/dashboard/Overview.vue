@@ -145,6 +145,7 @@
             </el-table-column>
             <el-table-column prop="user_group" label="组别" width="70" />
             <el-table-column prop="leader_name" label="组长" min-width="120" />
+            <el-table-column prop="special_channel_orders" label="特殊通道有效去重订单" width="185" align="right"><template #default="{ row }">{{ formatNumber(row.special_channel_orders) }}</template></el-table-column>
             <el-table-column prop="member_count" label="成员" width="80" align="right" />
             <el-table-column prop="site_count" label="所有站点" width="95" align="right" />
             <el-table-column prop="valid_deduplicated_orders" label="有效去重" width="100" align="right" />
@@ -175,6 +176,7 @@
     <el-dialog v-model="specialChannelDialog" title="上传特殊通道订单" width="580px" :close-on-click-modal="!specialChannelBusy" :close-on-press-escape="!specialChannelBusy" :show-close="!specialChannelBusy">
       <p>按建站人归属、提交时间统计。特殊通道金额 = 去重订单数 × {{ formatMoney(specialOrderAmount) }}。</p>
       <p>请上传已去重订单。文件中的域名、站点信息不保存，站点数量以现有站点列表为准。</p>
+      <p>仅在「收入参数 → 特殊通道入账方式」选择 Excel 上传时计入收入；自动模式下上传的数据保留，切回 Excel 后计入。</p>
       <p>{{ specialSettlementDescription }}。单笔金额和结算方式可在「收入参数」修改。</p>
       <p>相同平台订单号重复上传会跳过；缺少建站人的订单会在结果中提示。</p>
       <el-upload v-model:file-list="specialChannelFiles" accept=".xlsx" :auto-upload="false" :limit="1" :disabled="specialChannelBusy" :on-change="onSpecialChannelFileChange" :on-exceed="onSpecialChannelFileExceed" :on-remove="clearSpecialChannelResult">
@@ -264,7 +266,7 @@ async function uploadSpecialChannel() {
   try {
     const response = await importSpecialChannelOrders(file)
     specialChannelResult.value = response.data
-    ElMessage.success('特殊通道订单已导入')
+    ElMessage.success(response.data?.included_in_settlement === false ? '已导入保存；当前为自动入账模式，上传记录暂不计入收入' : '特殊通道订单已导入')
     await loadDashboard()
   } catch {
     // The request interceptor displays the server's validation error.
@@ -327,6 +329,7 @@ const personalDetails = row => [
   { label: `批量提成（${formatRate(row.batch_site_commission_rate)}）`, value: formatCommission(row.batch_site_commission_rmb) },
 ]
 const leaderDetails = row => [
+  { label: '特殊通道有效去重订单', value: formatNumber(row.special_channel_orders) },
   { label: '所有站点', value: formatNumber(row.site_count) },
   { label: '去重订单', value: formatNumber(row.deduplicated_orders) },
   { label: '有效出单站点', value: formatNumber(row.valid_ordered_site_count) },

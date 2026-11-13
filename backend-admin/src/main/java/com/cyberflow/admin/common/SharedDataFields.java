@@ -42,6 +42,8 @@ public final class SharedDataFields {
             entry("order.fraud_status", "risk_status", "is_fraud", "is_valid", "effective_valid"),
             entry("order.country", "customer_ip_country"),
             entry("order.shipping_email", "shipping_email"),
+            entry("order.card_number", "card_number", "card_platform"),
+            entry("order.customer_ip", "customer_ip"),
             entry("order.shipping_address", "shipping_address"),
             entry("order.admin_name", "admin_name"),
             entry("order.user_group", "user_group"),

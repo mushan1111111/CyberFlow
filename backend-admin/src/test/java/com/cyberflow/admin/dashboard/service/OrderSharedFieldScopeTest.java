@@ -24,6 +24,29 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class OrderSharedFieldScopeTest {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void cardFilteringIncludesSharedOwnersOnlyWithExplicitCardPermission(boolean granted) {
+        var orders = mock(OrderMapper.class);
+        var scopes = mock(DataScopeService.class);
+        when(scopes.current()).thenReturn(new DataScope(false,false,"owner",List.of("shared"),
+                granted ? Set.of("order.amount","order.card_number") : Set.of("order.amount")));
+        var service = new DashboardService(mock(SiteInfoMapper.class),orders,mock(SiteIndexingHistoryMapper.class),scopes);
+        service.getOrders(1,20,null,null,null,null,null,null,null,null,null,null,null,null,null,"visa");
+        verify(orders).countOrdersFiltered(any(),any(),any(),any(),any(),any(),any(),
+                eq(granted ? "owner,shared" : "owner"),any(),any(),any(),any(),any(),any(),eq("VISA"), any());
+    }
+    @Test
+    void channelFiltersCannotExposeConcreteChannelsToMembers() {
+        var orders = mock(OrderMapper.class);
+        var scopes = mock(DataScopeService.class);
+        when(scopes.current()).thenReturn(new DataScope(false,false,"A-member",List.of(),Set.of()));
+        var service = new DashboardService(mock(SiteInfoMapper.class), orders, mock(SiteIndexingHistoryMapper.class), scopes);
+        org.junit.jupiter.api.Assertions.assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> service.getOrders(1,20,null,null,null,null,null,null,null,null,null,null,null,0,"StrangerPay"));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> service.getOrders(1,20,null,null,null,null,null,null,null,null,null,null,null,2,null));
+    }
     @Test
     @SuppressWarnings("unchecked")
     void domainOrderDetailsAlsoHideChannelsForMembersWithAndWithoutDateFilter() {
@@ -54,7 +77,7 @@ class OrderSharedFieldScopeTest {
                 : new DataScope(false, false, "A-本人", List.of("A-成员"), Set.of("order.amount", "order.payment_channel")));
         var own = Map.<String,Object>of("id", 1, "admin_name", "A-本人", "payment_channel", "private-channel", "amount", 30);
         var shared = Map.<String,Object>of("id", 2, "admin_name", "A-成员", "payment_channel", "private-channel", "amount", 60);
-        when(orders.listOrdersFiltered(any(),any(),any(),any(),any(),any(),any(),any(),any(),any(),anyInt(),anyInt(),any(),any()))
+        when(orders.listOrdersFiltered(any(),any(),any(),any(),any(),any(),any(),any(),any(),any(),anyInt(),anyInt(),any(),any(), any(), any(), any(), any()))
                 .thenReturn(List.of(own, shared));
         var service = new DashboardService(mock(SiteInfoMapper.class), orders, mock(SiteIndexingHistoryMapper.class), scopes);
         var result = service.getOrders(1,20,null,null,null,null,null,null,null,null,null,null,null);
@@ -76,11 +99,11 @@ class OrderSharedFieldScopeTest {
 
         String expectedOwner = typeGranted ? "A-本人,A-成员" : "A-本人";
         verify(orders).countOrdersFiltered(any(), any(), any(), any(), any(), any(), any(),
-                eq(expectedOwner), any(), any(), eq(1), org.mockito.ArgumentMatchers.isNull());
+                eq(expectedOwner), any(), any(), eq(1), org.mockito.ArgumentMatchers.isNull(), any(), any(), any(), any());
         verify(orders).listOrdersFiltered(any(), any(), any(), any(), any(), any(), any(),
-                eq(expectedOwner), any(), any(), eq(0), eq(20), eq(1), org.mockito.ArgumentMatchers.isNull());
+                eq(expectedOwner), any(), any(), eq(0), eq(20), eq(1), org.mockito.ArgumentMatchers.isNull(), any(), any(), any(), any());
         verify(orders).summarizeOrdersFiltered(any(), any(), any(), any(), any(), any(), any(),
-                eq(expectedOwner), any(), any(), eq(1), org.mockito.ArgumentMatchers.isNull());
+                eq(expectedOwner), any(), any(), eq(1), org.mockito.ArgumentMatchers.isNull(), any(), any(), any(), any());
     }
 
     @ParameterizedTest
@@ -93,7 +116,7 @@ class OrderSharedFieldScopeTest {
         DashboardService service = new DashboardService(mock(SiteInfoMapper.class), orders, mock(SiteIndexingHistoryMapper.class), scopes);
         service.getOrders(1, 20, null, null, null, null, null, null, null, null, null, null, "RISK");
         verify(orders).countOrdersFiltered(any(), any(), any(), any(), any(), any(), any(),
-                eq(granted ? "A-本人,A-成员" : "A-本人"), any(), any(), any(), eq("RISK"));
+                eq(granted ? "A-本人,A-成员" : "A-本人"), any(), any(), any(), eq("RISK"), any(), any(), any(), any());
     }
 
     @Test
@@ -104,7 +127,7 @@ class OrderSharedFieldScopeTest {
         when(scopes.current()).thenReturn(new DataScope(false, false, "A-本人", List.of("A-成员"),
                 Set.of("order.amount", "order.currency")));
         when(orders.countOrdersFiltered(any(), any(), any(), any(), any(), any(), any(),
-                eq("A-本人,A-成员"), any(), any(), any(), org.mockito.ArgumentMatchers.isNull())).thenReturn(1L);
+                eq("A-本人,A-成员"), any(), any(), any(), org.mockito.ArgumentMatchers.isNull(), any(), any(), any(), any())).thenReturn(1L);
         Map<String, Object> sharedRow = new LinkedHashMap<>();
         sharedRow.put("id", 99L);
         sharedRow.put("amount", 12.34);
@@ -112,9 +135,9 @@ class OrderSharedFieldScopeTest {
         sharedRow.put("shipping_email", "secret@example.com");
         sharedRow.put("admin_name", "A-成员");
         when(orders.listOrdersFiltered(any(), any(), any(), any(), any(), any(), any(),
-                eq("A-本人,A-成员"), any(), any(), anyInt(), anyInt(), any(), org.mockito.ArgumentMatchers.isNull())).thenReturn(List.of(sharedRow));
+                eq("A-本人,A-成员"), any(), any(), anyInt(), anyInt(), any(), org.mockito.ArgumentMatchers.isNull(), any(), any(), any(), any())).thenReturn(List.of(sharedRow));
         when(orders.summarizeOrdersFiltered(any(), any(), any(), any(), any(), any(), any(),
-                eq("A-本人,A-成员"), any(), any(), any(), org.mockito.ArgumentMatchers.isNull())).thenReturn(new LinkedHashMap<>(Map.of(
+                eq("A-本人,A-成员"), any(), any(), any(), org.mockito.ArgumentMatchers.isNull(), any(), any(), any(), any())).thenReturn(new LinkedHashMap<>(Map.of(
                         "total_count", 1L, "total_amount", 12.34,
                         "paid_count", 1L, "paid_amount", 12.34)));
         DashboardService service = new DashboardService(mock(SiteInfoMapper.class), orders, mock(SiteIndexingHistoryMapper.class), scopes);

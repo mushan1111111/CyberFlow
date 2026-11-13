@@ -10,6 +10,21 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ExcludedGroupQueryInterceptorTest {
+    @Test
+    void specialShortcutWindowQueriesKeepGroupExclusionsInsideTheCandidateSelection() {
+        var config = new Configuration();
+        config.addMapper(OrderMapper.class);
+        Map<String,Object> params = new HashMap<>();
+        params.put("specialChannels", List.of("StrangerPay"));
+        params.put("offset", 0); params.put("size", 20);
+        params.put("startDate", "2026-10-21"); params.put("endDate", "2026-10-31");
+        for (String method : List.of("listOrdersFiltered", "countOrdersFiltered", "summarizeOrdersFiltered")) {
+            String sql = config.getMappedStatement(OrderMapper.class.getName()+"."+method).getBoundSql(params).getSql();
+            String filtered = assertDoesNotThrow(() -> interceptor.filterSql(sql, List.of("AB", "C", "D")));
+            assertTrue(filtered.contains("special_source.user_group NOT IN ('AB', 'C', 'D')"));
+            assertTrue(filtered.contains("ROW_NUMBER()"));
+        }
+    }
     private final ExcludedGroupQueryInterceptor interceptor = new ExcludedGroupQueryInterceptor(() -> List.of("AB", "C", "D"));
 
     @Test

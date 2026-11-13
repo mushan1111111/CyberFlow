@@ -97,7 +97,7 @@ public class CrawlerConfigService {
     public Map<String, Object> updateRevenueConfig(Map<String, Object> body) {
         Set<String> allowed = Set.of(
             "exchangeRate", "rateFactor", "leaderConfig", "teacherMap", "userMergeMap",
-            "departedEmployees", "excludedUserGroups", "specialChannelOrderAmount", "specialChannelSettlementMode", "specialChannels"
+            "departedEmployees", "excludedUserGroups", "specialChannelOrderAmount", "specialChannelSettlementMode", "specialChannels", "specialChannelSource"
         );
         for (Map.Entry<String, Object> entry : body.entrySet()) {
             if (!allowed.contains(entry.getKey())) continue;
@@ -114,7 +114,7 @@ public class CrawlerConfigService {
     }
 
     private static void validateRevenueValue(String key, Object value) {
-        if (Set.of("excludedUserGroups", "specialChannelOrderAmount", "specialChannelSettlementMode", "specialChannels").contains(key)) {
+        if (Set.of("excludedUserGroups", "specialChannelOrderAmount", "specialChannelSettlementMode", "specialChannels", "specialChannelSource").contains(key)) {
             if (value == null) throw new IllegalArgumentException(key + " 不能为空");
             RevenueSettlementPolicy.from(Map.of(key, value));
         }
@@ -499,6 +499,7 @@ public class CrawlerConfigService {
             "userMergeMap", new LinkedHashMap<>(),
             "departedEmployees", new ArrayList<>()
         )));
+        ((Map<String, Object>) root.get("revenue")).put("specialChannelSource", "EXCEL");
         return root;
     }
 

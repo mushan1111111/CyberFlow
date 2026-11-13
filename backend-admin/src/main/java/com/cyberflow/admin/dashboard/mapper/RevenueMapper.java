@@ -22,8 +22,6 @@ public interface RevenueMapper {
             "</if>)",
             "AND submitted_at &gt;= CONCAT(#{startDate}, ' 00:00:00')",
             "AND submitted_at &lt; DATE_ADD(#{endDate}, INTERVAL 1 DAY)",
-            "AND NOT EXISTS (SELECT 1 FROM orders synced WHERE synced.platform_order_num COLLATE utf8mb4_bin=special_channel_orders.order_key COLLATE utf8mb4_bin",
-            "AND synced.user_group COLLATE utf8mb4_unicode_ci=special_channel_orders.user_group COLLATE utf8mb4_unicode_ci)",
             "GROUP BY admin_name, user_group", "</script>"})
     List<Map<String, Object>> specialChannelStats(@Param("userGroup") String userGroup,
                                                 @Param("ownerName") String ownerName,
@@ -31,21 +29,23 @@ public interface RevenueMapper {
                                                 @Param("startDate") String startDate,
                                                 @Param("endDate") String endDate);
 
-    // Classify an entire existing dedupe identity as special if any member has a
-    // configured channel. This prevents a bridge/duplicate row being paid twice.
-    // CASE/CONCAT fallback keys can have collation derivation NONE, including
-    // when both operands report utf8mb4_bin. Compare normalized identities as
-    // bytes on both sides of the derived-table join; do not rely on coercion.
-    String CHANNEL_IDENTITY_SQL = "CAST(" + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " AS BINARY)";
+    // Special-channel identity is independent of daily email/address dedupe.
+    String CHANNEL_IDENTITY_SQL = "CAST(JSON_ARRAY(UPPER(TRIM(user_group)), "
+            + OrderMapper.NORMALIZED_PRODUCT_HOST_SQL + ", merchant_order_num) AS BINARY)";
     String CHANNEL_AGGREGATES_SQL = "COUNT(DISTINCT " + CHANNEL_IDENTITY_SQL + ") AS special_orders, "
-            + "COUNT(DISTINCT CASE WHEN pay_status_text='已支付' THEN " + CHANNEL_IDENTITY_SQL + " END) AS paid_orders, "
+            + "COUNT(DISTINCT CASE WHEN pay_status_text='已支付' THEN " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " END) AS paid_orders, "
             + "COALESCE(SUM(CASE WHEN pay_status_text='已支付' THEN amount ELSE 0 END),0) AS paid_amount, "
             + "COALESCE(SUM(CASE WHEN pay_status_text='已支付' AND site_tag=1 THEN amount ELSE 0 END),0) AS batch_paid_amount ";
-    String CHANNEL_JOIN_SQL = "FROM orders JOIN (SELECT DISTINCT user_group AS scope_group, "
-            + CHANNEL_IDENTITY_SQL + " AS identity_key FROM orders WHERE payment_channel COLLATE utf8mb4_bin IN "
+    String CHANNEL_JOIN_SQL = "FROM orders JOIN (SELECT "
+            + CHANNEL_IDENTITY_SQL + " AS identity_key, MIN(create_time) AS first_visa FROM orders WHERE payment_channel COLLATE utf8mb4_bin IN "
             + "<foreach collection='channels' item='channel' open='(' separator=',' close=')'>#{channel}</foreach> "
-            + "AND create_time &gt;= CONCAT(#{startDate},' 00:00:00') AND create_time &lt; DATE_ADD(#{endDate},INTERVAL 1 DAY) "
-            + ") special_identities ON orders.user_group=special_identities.scope_group AND "
+        //     + "AND TRIM(COALESCE(card_number,'')) LIKE '4%'"
+            + "AND TRIM(COALESCE(card_number,'')) LIKE '4%' AND is_valid=0 "
+            + "AND TRIM(COALESCE(merchant_order_num,'')) != '' AND TRIM(COALESCE(product_host,'')) != '' "
+            + "AND TRIM(COALESCE(admin_name,'')) != '' "
+            + "GROUP BY identity_key HAVING first_visa &gt;= CONCAT(#{startDate},' 00:00:00') "
+            + "AND first_visa &lt; DATE_ADD(#{endDate},INTERVAL 1 DAY) "
+            + ") special_identities ON "
             + CHANNEL_IDENTITY_SQL + "=special_identities.identity_key ";
     String CHANNEL_SCOPE_SQL = "WHERE (#{userGroup} IS NULL OR user_group=#{userGroup}) "
             + "AND (#{ownerName} IS NULL OR FIND_IN_SET(admin_name,#{ownerName}) &gt; 0 "

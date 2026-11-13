@@ -36,8 +36,27 @@
           <el-option v-for="status in payStatusOptions" :key="status" :label="status" :value="status" />
         </el-select>
       </el-form-item>
+      <el-form-item v-if="isAdmin" label="特殊通道有效去重订单">
+        <el-switch v-model="filters.specialChannelOnly" @change="handleSearch" />
+      </el-form-item>
+      <el-form-item label="有效订单">
+        <el-select v-model="filters.isValid" :disabled="filters.specialChannelOnly" placeholder="全部订单" clearable @change="handleSearch">
+          <el-option label="有效" :value="0" />
+          <el-option label="无效" :value="1" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="卡平台">
+        <el-select v-model="filters.cardPlatform" :disabled="filters.specialChannelOnly" placeholder="全部卡平台" clearable @change="handleSearch">
+          <el-option v-for="(label, value) in cardPlatformLabels" :key="value" :label="label" :value="value" />
+        </el-select>
+      </el-form-item>
+      <el-form-item v-if="isAdmin" label="支付通道">
+        <el-select v-model="filters.paymentChannel" placeholder="全部通道" clearable filterable @change="handleSearch">
+          <el-option v-for="channel in channelOptions" :key="channel" :label="channel" :value="channel" />
+        </el-select>
+      </el-form-item>
       <el-form-item v-show="showAdvanced" label="风控订单">
-        <el-select v-model="filters.riskStatus" placeholder="全部状态" clearable @change="handleSearch">
+        <el-select v-model="filters.riskStatus" :disabled="filters.specialChannelOnly" placeholder="全部状态" clearable @change="handleSearch">
           <el-option v-for="(label, status) in riskLabels" :key="status" :label="label" :value="status" />
         </el-select>
       </el-form-item>
@@ -73,6 +92,7 @@
         >清空全部订单</el-button>
       </el-form-item>
     </el-form>
+    <el-alert v-if="filters.specialChannelOnly" title="按收入参数中的特殊通道筛选同步订单，每个商户订单仅展示首次有效 Visa 记录；此视图不包含 Excel 上传记录。" type="info" :closable="false" show-icon />
     <!-- 统计摘要 -->
     <section class="order-summary" aria-label="订单统计">
       <StatCard
@@ -167,6 +187,15 @@
         <template #default="{ row }">{{ row.payment_channel || '待补充' }}</template>
       </el-table-column>
       <el-table-column prop="pay_status_text" label="支付状态" width="90" />
+      <el-table-column label="卡平台" min-width="125">
+        <template #default="{ row }">{{ cardPlatformLabels[row.card_platform] || '—' }}</template>
+      </el-table-column>
+      <el-table-column prop="card_number" label="支付卡号" min-width="185" show-overflow-tooltip>
+        <template #default="{ row }">{{ row.card_number || '—' }}</template>
+      </el-table-column>
+      <el-table-column prop="customer_ip" label="客户 IP" min-width="155" show-overflow-tooltip>
+        <template #default="{ row }">{{ row.customer_ip || '—' }}</template>
+      </el-table-column>
       <el-table-column prop="customer_ip_country" label="国家" width="70" />
       <el-table-column prop="shipping_email" label="收货邮箱" width="180" />
       <el-table-column label="风控订单" width="110">
@@ -201,6 +230,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getOrders, clearAllOrders } from '@/api/dashboard'
+import { getRevenueChannels } from '@/api/crawler'
 import { useUserStore } from '@/store/user'
 import { normalizeOrder } from '@/utils/orderProducts'
 import { formatSiteCategories, groupTagStyle, siteTagLabel, siteTagType } from '@/utils/sitePresentation'
@@ -218,13 +248,15 @@ const size = ref(10)
 const total = ref(0)
 const clearingOrders = ref(false)
 const showAdvanced = ref(false)
+const channelOptions = ref([])
 const userStore = useUserStore()
 /** 筛选条件 */
 const summary = ref({})
 const { groupOptions, loadSiteGroups } = useSiteGroups()
 const isAdmin = computed(() => (userStore.userInfo?.roles || []).some(role => String(role).toUpperCase() === 'ROLE_ADMIN'))
-const filters = reactive({ userGroup: '', orderId: '', domain: '', adminName: '', siteTag: '', riskStatus: '', payStatus: '', currency: '', country: '', dateRange: [] })
+const filters = reactive({ userGroup: '', orderId: '', domain: '', adminName: '', siteTag: '', riskStatus: '', isValid: '', paymentChannel: '', cardPlatform: '', specialChannelOnly: false, payStatus: '', currency: '', country: '', dateRange: [] })
 const riskLabels = { RISK: '风控订单', NORMAL: '非风控订单', UNKNOWN: '未同步' }
+const cardPlatformLabels = { VISA: 'Visa', MASTERCARD: 'Mastercard', AMEX: 'American Express', DISCOVER: 'Discover', JCB: 'JCB', DINERS: 'Diners Club', UNIONPAY: '银联', OTHER: '其他', UNKNOWN: '未知/未同步' }
 function platformFlagLabel(value, positive = 1) {
   if (value === undefined) return '—'
   if (value === null || value === '' || ![0, 1].includes(Number(value))) return '未同步'
@@ -259,7 +291,11 @@ async function fetchData() {
       adminName: filters.adminName.trim() || undefined,
       userGroup: filters.userGroup || undefined,
       siteTag: [0, 1, 2].includes(filters.siteTag) ? filters.siteTag : undefined,
-      riskStatus: filters.riskStatus || undefined,
+      specialChannelOnly: isAdmin.value && filters.specialChannelOnly ? true : undefined,
+      riskStatus: filters.specialChannelOnly ? undefined : filters.riskStatus || undefined,
+      cardPlatform: filters.specialChannelOnly ? 'VISA' : filters.cardPlatform || undefined,
+      isValid: filters.specialChannelOnly ? 0 : filters.isValid === '' || filters.isValid == null ? undefined : filters.isValid,
+      paymentChannel: isAdmin.value ? filters.paymentChannel || undefined : undefined,
       payStatus: filters.payStatus || undefined,
       currency: filters.currency || undefined,
       country: filters.country.trim() || undefined,
@@ -290,7 +326,7 @@ function handleSizeChange(value) {
  * 重置筛选条件并重新加载数据
  */
 function resetFilters() {
-  Object.assign(filters, { userGroup: '', orderId: '', domain: '', adminName: '', siteTag: '', riskStatus: '', payStatus: '', currency: '', country: '', dateRange: [] })
+  Object.assign(filters, { userGroup: '', orderId: '', domain: '', adminName: '', siteTag: '', riskStatus: '', isValid: '', paymentChannel: '', cardPlatform: '', specialChannelOnly: false, payStatus: '', currency: '', country: '', dateRange: [] })
   page.value = 1
   fetchData()
 }
@@ -320,6 +356,9 @@ async function handleClearAllOrders() {
 }
 
 onMounted(async () => {
+  if (isAdmin.value) {
+    try { channelOptions.value = (await getRevenueChannels()).data || [] } catch { channelOptions.value = [] }
+  }
   await loadSiteGroups()
   await fetchData()
 })

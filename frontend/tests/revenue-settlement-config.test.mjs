@@ -90,4 +90,17 @@ test('member revenue editor never requests or submits concrete channel names', a
   await state.handleSave()
   assert.equal(calls.saved.length, 1)
   assert.equal(Object.hasOwn(calls.saved[0], 'specialChannels'), false)
+  assert.equal(Object.hasOwn(calls.saved[0], 'specialChannelSource'), false)
+})
+
+test('special source defaults to Excel and administrator can select automatic settlement', async () => {
+  const { state, calls } = await setup()
+  assert.equal(state.form.specialChannelSource, 'EXCEL')
+  state.form.specialChannelSource = 'AUTO'
+  await state.handleSave()
+  assert.equal(calls.saved[0].specialChannelSource, 'AUTO')
+  assert.equal(state.form.specialChannelSource, 'AUTO')
+  state.form.specialChannelSource = 'BOTH'
+  await state.handleSave()
+  assert.equal(calls.saved.length, 1)
 })

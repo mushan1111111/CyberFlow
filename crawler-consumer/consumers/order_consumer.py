@@ -35,6 +35,7 @@ from consumers.order_identity import (
     shipping_address_json,
 )
 from consumers.order_dedupe import refresh_dedupe_keys
+from consumers.order_ip_card_identity import customer_ip_from_order
 
 
 @asynccontextmanager
@@ -319,14 +320,15 @@ class OrderConsumer(BaseConsumer):
                         """INSERT INTO orders (id, amount, currency, create_time, product_host,
                            pay_status_text, card_number, customer_ip_country, shipping_email,
                            shipping_address, is_valid, admin_name, user_group, theme_name,
-                           product_category, site_tag, product_info, payment_channel, merchant_order_num, platform_order_num, merchant_identity_key, is_alarm, is_fraud)
-                           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, UNHEX(%s), %s, %s)
+                           product_category, site_tag, product_info, payment_channel, merchant_order_num, platform_order_num, merchant_identity_key, is_alarm, is_fraud, customer_ip)
+                           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, UNHEX(%s), %s, %s, %s)
                            ON DUPLICATE KEY UPDATE
                            amount=VALUES(amount), currency=VALUES(currency),
                            create_time=VALUES(create_time), product_host=VALUES(product_host),
                            pay_status_text=VALUES(pay_status_text),
                            card_number=VALUES(card_number),
                            customer_ip_country=VALUES(customer_ip_country),
+                           customer_ip=COALESCE(VALUES(customer_ip),customer_ip),
                            shipping_email=VALUES(shipping_email),
                            shipping_address=CASE
                                WHEN JSON_LENGTH(VALUES(shipping_address)) > 0 THEN VALUES(shipping_address)
@@ -358,7 +360,7 @@ class OrderConsumer(BaseConsumer):
                          r.get("payment_channel") or r.get("pay_channel_name") or "",
                          merchant, r.get("platform_order_num") or "", identity,
                          self._platform_alarm_code(r.get("is_alarm")),
-                         self._risk_flag(r.get("is_alarm"))),
+                         self._risk_flag(r.get("is_alarm")), customer_ip_from_order(r)),
                     )
                     saved_count += 1
                 for group, order_day in sorted(affected_days):

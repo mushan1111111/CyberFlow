@@ -119,7 +119,9 @@ public class SpecialChannelImportService {
         int imported = unique.isEmpty() ? 0 : mapper.countImported(token);
         int excluded = unique.isEmpty() || policy.excludedGroups().isEmpty() ? 0
                 : mapper.countExcluded(token, policy.excludedGroups());
-        int alreadySynced = unique.isEmpty() ? 0 : mapper.countAlreadySynced(token, policy.excludedGroups());
+        // Synced orders do not supply special pricing while Excel is authoritative.
+        int alreadySynced = 0;
+        int settlementOrders = policy.automaticChannelPricingEnabled() ? 0 : imported - excluded;
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("total_orders", total);
         result.put("imported_orders", imported);
@@ -127,10 +129,12 @@ public class SpecialChannelImportService {
         result.put("unassigned_orders", unassigned);
         result.put("excluded_orders", excluded);
         result.put("already_synced_orders", alreadySynced);
-        result.put("successful_orders", BigDecimal.valueOf(imported - excluded - alreadySynced).multiply(SUCCESS_RATE));
-        result.put("successful_amount", policy.specialAmount(imported - excluded - alreadySynced));
+        result.put("successful_orders", BigDecimal.valueOf(settlementOrders).multiply(SUCCESS_RATE));
+        result.put("successful_amount", policy.specialAmount(settlementOrders));
         result.put("special_channel_order_amount", policy.orderAmount());
         result.put("special_channel_settlement_mode", policy.mode());
+        result.put("special_channel_source", policy.source());
+        result.put("included_in_settlement", !policy.automaticChannelPricingEnabled());
         result.put("warnings", warnings);
         return result;
     }

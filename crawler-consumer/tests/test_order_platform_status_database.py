@@ -49,6 +49,8 @@ class OrderPlatformStatusDatabaseTest(unittest.IsolatedAsyncioTestCase):
             if not await cur.fetchone(): await cur.execute('ALTER TABLE orders ADD is_fraud TINYINT NULL')
             await cur.execute("SHOW COLUMNS FROM orders LIKE 'is_alarm'")
             if not await cur.fetchone(): await cur.execute('ALTER TABLE orders ADD is_alarm INT NULL')
+            await cur.execute("SHOW COLUMNS FROM orders LIKE 'customer_ip'")
+            if not await cur.fetchone(): await cur.execute('ALTER TABLE orders ADD customer_ip VARCHAR(45) NULL')
             await cur.execute("INSERT INTO site_info (username,site_domain,admin_name,user_group) VALUES ('fixture','shop.test','alice','A')")
         await self.apply_identity_migration()
         self.consumer = OrderConsumer.__new__(OrderConsumer)
@@ -78,6 +80,18 @@ class OrderPlatformStatusDatabaseTest(unittest.IsolatedAsyncioTestCase):
         without_flags = {key: value for key, value in record.items() if key not in ('is_fraud', 'is_alarm', 'is_valid')}
         await self.consumer._save_orders([without_flags], 'A')
         self.assertEqual(before, await self.row())
+
+    async def test_customer_ip_is_normalized_and_missing_replays_preserve_it(self):
+        record = {'orderSn':'ip-merchant','product_host':'shop.test','amount':10,
+                  'create_time':'2026-10-27 10:00:00','customer_ip':'::ffff:192.0.2.1','is_valid':1}
+        await self.consumer._save_orders([record], 'A')
+        async with self.connection.cursor() as cur:
+            await cur.execute("SELECT customer_ip,is_valid FROM orders WHERE merchant_order_num='ip-merchant'")
+            self.assertEqual(('192.0.2.1',1), await cur.fetchone())
+        await self.consumer._save_orders([{**record,'customer_ip':None}], 'A')
+        async with self.connection.cursor() as cur:
+            await cur.execute("SELECT customer_ip,is_valid FROM orders WHERE merchant_order_num='ip-merchant'")
+            self.assertEqual(('192.0.2.1',1), await cur.fetchone())
 
     async def test_source_id_reuse_does_not_overwrite_another_merchant_and_changed_id_updates_same_merchant(self):
         record={'id':7,'orderSn':'0001234567890123456789','product_host':'shop.test','amount':10,

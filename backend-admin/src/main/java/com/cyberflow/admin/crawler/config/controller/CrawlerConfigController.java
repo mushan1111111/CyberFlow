@@ -45,7 +45,7 @@ public class CrawlerConfigController {
     }
 
     @PutMapping("/revenue")
-    @PreAuthorize("hasAuthority('ROLE_ADMIN') or (hasAuthority('crawler:revenue:update') and !#body.containsKey('specialChannels'))")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN') or (hasAuthority('crawler:revenue:update') and !#body.containsKey('specialChannels') and !#body.containsKey('specialChannelSource'))")
     public Result<Map<String, Object>> updateRevenueConfig(@RequestBody Map<String, Object> body) {
         return Result.ok(visibleRevenueConfig(crawlerConfigService.updateRevenueConfig(body)));
     }

@@ -213,6 +213,48 @@ public class DashboardService {
     public Map<String, Object> getOrders(int page, int size, String orderId, String startDate,
                                           String endDate, String adminName, String rawUserGroup, String domain,
                                           String payStatus, String currency, String country, Integer siteTag, String riskStatus) {
+        return getOrders(page, size, orderId, startDate, endDate, adminName, rawUserGroup, domain,
+                payStatus, currency, country, siteTag, riskStatus, null, null);
+    }
+
+    public Map<String, Object> getOrders(int page, int size, String orderId, String startDate,
+                                          String endDate, String adminName, String rawUserGroup, String domain,
+                                          String payStatus, String currency, String country, Integer siteTag, String riskStatus,
+                                          Integer isValid, String paymentChannel) {
+        return getOrders(page, size, orderId, startDate, endDate, adminName, rawUserGroup, domain,
+                payStatus, currency, country, siteTag, riskStatus, isValid, paymentChannel, null);
+    }
+
+    public Map<String, Object> getOrders(int page, int size, String orderId, String startDate,
+                                          String endDate, String adminName, String rawUserGroup, String domain,
+                                          String payStatus, String currency, String country, Integer siteTag, String riskStatus,
+                                          Integer isValid, String paymentChannel, String cardPlatform) {
+        return getOrders(page, size, orderId, startDate, endDate, adminName, rawUserGroup, domain,
+                payStatus, currency, country, siteTag, riskStatus, isValid, paymentChannel, cardPlatform, null);
+    }
+
+    public Map<String, Object> getOrders(int page, int size, String orderId, String startDate,
+                                          String endDate, String adminName, String rawUserGroup, String domain,
+                                          String payStatus, String currency, String country, Integer siteTag, String riskStatus,
+                                          Integer isValid, String paymentChannel, String cardPlatform, List<String> specialChannels) {
+        if (specialChannels != null && !dataScopeService.current().administrator()) {
+            throw new org.springframework.security.access.AccessDeniedException("仅管理员可筛选特殊通道订单");
+        }
+        if (cardPlatform != null) {
+            cardPlatform = cardPlatform.trim().toUpperCase(java.util.Locale.ROOT);
+            if (cardPlatform.isEmpty()) cardPlatform = null;
+            else if (!Set.of("VISA", "MASTERCARD", "AMEX", "DISCOVER", "JCB", "DINERS", "UNIONPAY", "OTHER", "UNKNOWN").contains(cardPlatform)) {
+                throw new IllegalArgumentException("卡平台筛选无效");
+            }
+        }
+        if (isValid != null && isValid != 0 && isValid != 1) {
+            throw new IllegalArgumentException("有效订单筛选必须为 0（有效）或 1（无效）");
+        }
+        if (paymentChannel != null) {
+            paymentChannel = paymentChannel.trim();
+            if (paymentChannel.isEmpty()) paymentChannel = null;
+            else if (paymentChannel.length() > 100) throw new IllegalArgumentException("支付通道名称过长");
+        }
         if (siteTag != null && (siteTag < 0 || siteTag > 2)) {
             throw new IllegalArgumentException("建站类型必须为单独建站、批量建站或复制站");
         }
@@ -222,19 +264,24 @@ public class DashboardService {
         }
         String userGroup = normalizeUserGroup(rawUserGroup);
         var scope = dataScopeService.current();
+        if (paymentChannel != null && !scope.administrator()) {
+            throw new org.springframework.security.access.AccessDeniedException("仅管理员可筛选支付通道");
+        }
         boolean includeShared = scope.administrator() || sharedOrderFiltersAllowed(
-                scope, orderId, startDate, endDate, adminName, userGroup, domain, payStatus, currency, country, siteTag, riskStatus);
+                scope, orderId, startDate, endDate, adminName, userGroup, domain, payStatus, currency, country, siteTag, riskStatus)
+                && (isValid == null || scope.canViewSharedField("order.fraud_status"))
+                && (cardPlatform == null || scope.canViewSharedField("order.card_number"));
         String ownerName = scope.administrator() ? null
                 : includeShared ? scope.ownerFilterFor("order.") : scope.ownOwnerFilter();
         int offset = (page - 1) * size;
         long total = orderMapper.countOrdersFiltered(orderId, adminName, userGroup, domain, payStatus,
-                currency, country, ownerName, startDate, endDate, siteTag, riskStatus);
+                currency, country, ownerName, startDate, endDate, siteTag, riskStatus, isValid, paymentChannel, cardPlatform, specialChannels);
         List<Map<String, Object>> list = new ArrayList<>(orderMapper.listOrdersFiltered(
                 orderId, adminName, userGroup, domain, payStatus, currency, country,
-                ownerName, startDate, endDate, offset, size, siteTag, riskStatus));
+                ownerName, startDate, endDate, offset, size, siteTag, riskStatus, isValid, paymentChannel, cardPlatform, specialChannels));
         Map<String, Object> summary = new LinkedHashMap<>(orderMapper.summarizeOrdersFiltered(
                 orderId, adminName, userGroup, domain, payStatus, currency, country,
-                ownerName, startDate, endDate, siteTag, riskStatus));
+                ownerName, startDate, endDate, siteTag, riskStatus, isValid, paymentChannel, cardPlatform, specialChannels));
         if (!scope.administrator()) {
             for (int index = 0; index < list.size(); index++) {
                 Map<String, Object> row = new LinkedHashMap<>(list.get(index));

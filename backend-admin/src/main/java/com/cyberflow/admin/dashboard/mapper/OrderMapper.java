@@ -58,7 +58,21 @@ public interface OrderMapper {
 
     // Resolve the same active/retired/snapshot build type used by the displayed order row.
     // Only join before pagination when a build-type filter is present.
-    String FILTER_FROM_SQL = " FROM orders o " +
+    // Pick the first qualifying attempt over all history before applying dates,
+    // pagination or display filters. Never dedupe only the current page.
+    String SPECIAL_FROM_SQL = " FROM (SELECT ranked.* FROM (SELECT special_source.*, "
+            + "ROW_NUMBER() OVER (PARTITION BY CAST(JSON_ARRAY(UPPER(TRIM(user_group)), "
+            + NORMALIZED_PRODUCT_HOST_SQL + ", merchant_order_num) AS BINARY) ORDER BY create_time,id) AS special_rank "
+            + "FROM orders special_source WHERE "
+            + "<choose><when test='!specialChannels.isEmpty()'>special_source.payment_channel COLLATE utf8mb4_bin IN "
+            + "<foreach collection='specialChannels' item='channel' open='(' separator=',' close=')'>#{channel}</foreach>"
+            + "</when><otherwise>1=0</otherwise></choose> "
+            + "AND is_valid=0 AND TRIM(COALESCE(card_number,'')) LIKE '4%' "
+            + "AND TRIM(COALESCE(merchant_order_num,'')) != '' AND TRIM(COALESCE(product_host,'')) != '' "
+            + "AND TRIM(COALESCE(admin_name,'')) != '' "
+            + ") ranked WHERE ranked.special_rank=1) o ";
+    String FILTER_FROM_SQL = "<choose><when test='specialChannels != null'>" + SPECIAL_FROM_SQL
+            + "</when><otherwise> FROM orders o </otherwise></choose>" +
             "<if test='siteTag != null'>" +
             "LEFT JOIN site_info filter_site ON LOWER(CASE WHEN LEFT(TRIM(filter_site.site_domain), 4) = 'www.' " +
             "THEN SUBSTRING(TRIM(filter_site.site_domain), 5) ELSE TRIM(filter_site.site_domain) END) COLLATE utf8mb4_unicode_ci = " +
@@ -80,6 +94,9 @@ public interface OrderMapper {
             "<if test='endDate != null and endDate != &quot;&quot;'> AND o.create_time &lt; DATE_ADD(#{endDate}, INTERVAL 1 DAY)</if>" +
             "<if test='siteTag != null'> AND COALESCE(filter_site.site_tag, filter_retired.site_tag, o.site_tag) = #{siteTag}</if>" +
             "<if test='riskStatus != null'> AND (" + OrderStatusSql.LIST_STATUS_SQL + ") = #{riskStatus}</if>" +
+            "<if test='isValid != null'> AND o.is_valid = #{isValid}</if>" +
+            "<if test='paymentChannel != null'> AND o.payment_channel COLLATE utf8mb4_bin = #{paymentChannel}</if>" +
+            "<if test='cardPlatform != null'> AND (" + OrderCardSql.PLATFORM + ") = #{cardPlatform}</if>" +
             "</where>";
 
     @Select({"<script>", "SELECT COUNT(*)", FILTER_FROM_SQL, FILTER_SQL, "</script>"})
@@ -94,11 +111,16 @@ public interface OrderMapper {
                              @Param("startDate") String startDate,
                              @Param("endDate") String endDate,
                              @Param("siteTag") Integer siteTag,
-                                                 @Param("riskStatus") String riskStatus);
+                                                 @Param("riskStatus") String riskStatus,
+                                                 @Param("isValid") Integer isValid,
+                                                 @Param("paymentChannel") String paymentChannel,
+                                                 @Param("cardPlatform") String cardPlatform,
+                                                 @Param("specialChannels") List<String> specialChannels);
 
     @Select({"<script>",
             "SELECT o.id, o.merchant_order_num, o.amount, o.currency, o.create_time, o.product_host, o.pay_status_text, o.payment_channel,",
-            "o.customer_ip_country, o.shipping_email, o.shipping_address, o.admin_name, o.user_group,",
+            OrderCardSql.MASKED_NUMBER + " AS card_number, " + OrderCardSql.PLATFORM + " AS card_platform,",
+            "o.customer_ip, o.customer_ip_country, o.shipping_email, o.shipping_address, o.admin_name, o.user_group,",
             "o.theme_name, COALESCE(s.product_category, r.product_category, o.product_category) AS product_category, COALESCE(s.site_tag, r.site_tag, o.site_tag) AS site_tag,",
             "o.product_info, o.is_fraud, o.is_valid, " + OrderStatusSql.LIST_STATUS_SQL + " AS risk_status,",
             "CASE WHEN o.is_valid = 0 AND o.is_fraud = 0 THEN 1 ELSE 0 END AS effective_valid,",
@@ -126,7 +148,11 @@ public interface OrderMapper {
                                                  @Param("offset") int offset,
                                                  @Param("size") int size,
                                                  @Param("siteTag") Integer siteTag,
-                                                 @Param("riskStatus") String riskStatus);
+                                                 @Param("riskStatus") String riskStatus,
+                                                 @Param("isValid") Integer isValid,
+                                                 @Param("paymentChannel") String paymentChannel,
+                                                 @Param("cardPlatform") String cardPlatform,
+                                                 @Param("specialChannels") List<String> specialChannels);
 
     @Select({"<script>",
             "SELECT COUNT(*) AS total_count, COALESCE(SUM(o.amount), 0) AS total_amount,",
@@ -144,7 +170,11 @@ public interface OrderMapper {
                                                 @Param("startDate") String startDate,
                                                 @Param("endDate") String endDate,
                                                 @Param("siteTag") Integer siteTag,
-                                                 @Param("riskStatus") String riskStatus);
+                                                 @Param("riskStatus") String riskStatus,
+                                                 @Param("isValid") Integer isValid,
+                                                 @Param("paymentChannel") String paymentChannel,
+                                                 @Param("cardPlatform") String cardPlatform,
+                                                 @Param("specialChannels") List<String> specialChannels);
 
     /** Overview metrics use the shared business deduplication fingerprint. */
     @Select("SELECT COUNT(DISTINCT " + DEDUPLICATED_ORDER_KEY_SQL + ") AS deduplicated_orders, " +

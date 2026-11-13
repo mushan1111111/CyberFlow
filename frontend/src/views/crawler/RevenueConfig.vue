@@ -45,11 +45,18 @@
           </el-select>
           <div class="help-text">精确匹配组名。排除组别的订单、站点与特殊通道金额不参与列表、导出及统计；原始数据保留，移除排除项后恢复展示。AB 与 A、B 是不同组。</div>
         </el-form-item>
+        <el-form-item v-if="isAdmin" label="特殊通道入账方式">
+          <el-select v-model="form.specialChannelSource" :disabled="!canEditConfig" class="full-width">
+            <el-option label="Excel 上传" value="EXCEL" />
+            <el-option label="自动统计" value="AUTO" />
+          </el-select>
+          <div class="help-text">每次只使用选中的来源入账。切换后按所选来源重新计算历史报表，另一来源的数据保留。</div>
+        </el-form-item>
         <el-form-item v-if="isAdmin" label="特殊通道">
-          <el-select v-model="form.specialChannels" :disabled="!canEditConfig" multiple filterable allow-create default-first-option placeholder="选择通道或输入完整名称" class="full-width">
+          <el-select v-model="form.specialChannels" :disabled="!canEditConfig || form.specialChannelSource !== 'AUTO'" multiple filterable allow-create default-first-option placeholder="选择自动统计的通道" class="full-width">
             <el-option v-for="channel in channelOptions" :key="channel" :label="channel" :value="channel" />
           </el-select>
-          <div class="help-text">与订单的 paymentChannel 精确匹配。命中后按去重订单数计价，支付成功和失败订单均计入；同一去重订单不重复计入普通成交金额。</div>
+          <div class="help-text">自动模式按配置通道的 Visa 订单统计；Excel 模式以上传的已去重订单为准。每笔金额、结算方式和提成规则共用。</div>
         </el-form-item>
         <el-form-item label="每笔订单金额">
           <el-input-number v-model="form.specialChannelOrderAmount" :disabled="!canEditConfig" :min="0" :max="1000000" :precision="2" :step="10" />
@@ -116,7 +123,7 @@ const teacherMapText = ref('{}')
 const userMergeMapText = ref('{}')
 const departedEmployees = ref([])
 const savedSnapshot = ref('')
-const form = reactive({ exchangeRate: 6.73, rateFactor: 0.42, excludedUserGroups: ['AB', 'C', 'D'], specialChannelOrderAmount: 30, specialChannels: [], specialChannelSettlementMode: 'BEFORE_RECOVERY' })
+const form = reactive({ exchangeRate: 6.73, rateFactor: 0.42, excludedUserGroups: ['AB', 'C', 'D'], specialChannelOrderAmount: 30, specialChannels: [], specialChannelSource: 'EXCEL', specialChannelSettlementMode: 'BEFORE_RECOVERY' })
 const hasChanges = computed(() => savedSnapshot.value !== snapshot())
 
 function snapshot() {
@@ -142,6 +149,7 @@ async function loadConfig() {
   form.excludedUserGroups = response.data?.excludedUserGroups || ['AB', 'C', 'D']
   form.specialChannelOrderAmount = Number(response.data?.specialChannelOrderAmount ?? 30)
   form.specialChannels = response.data?.specialChannels || []
+  form.specialChannelSource = response.data?.specialChannelSource || 'EXCEL'
   try { availableChannels.value = isAdmin.value ? (await getRevenueChannels()).data || [] : [] } catch { availableChannels.value = [] }
   form.specialChannelSettlementMode = response.data?.specialChannelSettlementMode || 'BEFORE_RECOVERY'
   leaderConfigText.value = JSON.stringify(response.data?.leaderConfig || {}, null, 2)
@@ -179,6 +187,7 @@ function parseObject(text, label) {
 }
 
 function buildPayload() {
+  if (!['EXCEL', 'AUTO'].includes(form.specialChannelSource)) throw new Error('请选择有效的特殊通道入账方式')
   if (form.specialChannelOrderAmount === null || form.specialChannelOrderAmount === undefined
       || !Number.isFinite(Number(form.specialChannelOrderAmount)) || Number(form.specialChannelOrderAmount) < 0
       || Number(form.specialChannelOrderAmount) > 1000000
@@ -207,7 +216,7 @@ function buildPayload() {
     exchangeRate: Number(form.exchangeRate),
     rateFactor: Number(form.rateFactor),
     excludedUserGroups,
-    ...(isAdmin.value ? { specialChannels } : {}),
+    ...(isAdmin.value ? { specialChannels, specialChannelSource: form.specialChannelSource } : {}),
     specialChannelOrderAmount: Number(form.specialChannelOrderAmount),
     specialChannelSettlementMode: form.specialChannelSettlementMode,
     leaderConfig: parseObject(leaderConfigText.value, '组长配置'),

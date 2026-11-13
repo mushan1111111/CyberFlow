@@ -227,6 +227,7 @@ CREATE TABLE IF NOT EXISTS `orders` (
   `pay_status_text` varchar(50) DEFAULT NULL COMMENT '支付状态',
   `card_number` varchar(100) DEFAULT NULL COMMENT '支付卡号（可能为掩码）',
   `customer_ip_country` varchar(100) DEFAULT NULL COMMENT '客户IP国家',
+  `customer_ip` varchar(45) DEFAULT NULL COMMENT '支付平台客户IP地址（标准IPv4或IPv6）',
   `shipping_email` varchar(255) DEFAULT NULL COMMENT '收货邮箱',
   `shipping_address` json DEFAULT NULL COMMENT '支付平台原始收货地址',
   `is_valid` tinyint DEFAULT NULL COMMENT '支付平台有效标记；0 为有效',
@@ -540,4 +541,6 @@ UNION ALL
 SELECT '20261103_order_channel_enrichment.sql'
 UNION ALL
 SELECT '20261104_merchant_order_identity.sql'
+UNION ALL
+SELECT '20261106_add_order_customer_ip.sql'
 ) included_migrations WHERE @cyberflow_fresh_baseline = 1;

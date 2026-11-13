@@ -42,6 +42,7 @@ public class DashboardController {
     private final DashboardService dashboardService;
     private final RevenueSummaryService revenueSummaryService;
     private final SiteIndexExportService siteIndexExportService;
+    private final com.cyberflow.admin.crawler.config.service.CrawlerConfigService crawlerConfigService;
 
     /**
      * 获取系统总览数据。
@@ -120,9 +121,16 @@ public class DashboardController {
                                               @RequestParam(required = false) String currency,
                                               @RequestParam(required = false) String country,
                                               @RequestParam(required = false) Integer siteTag,
-                                              @RequestParam(required = false) String riskStatus) {
+                                              @RequestParam(required = false) String riskStatus,
+                                              @RequestParam(required = false) Integer isValid,
+                                              @RequestParam(required = false) String paymentChannel,
+                                              @RequestParam(required = false) String cardPlatform,
+                                              @RequestParam(defaultValue = "false") boolean specialChannelOnly) {
+        List<String> specialChannels = specialChannelOnly
+                ? com.cyberflow.admin.dashboard.service.RevenueSettlementPolicy.from(crawlerConfigService.getRevenueConfig()).specialChannels()
+                : null;
         return Result.ok(dashboardService.getOrders(page, size, orderId, startDate, endDate,
-                adminName, userGroup, domain, payStatus, currency, country, siteTag, riskStatus));
+                adminName, userGroup, domain, payStatus, currency, country, siteTag, riskStatus, isValid, paymentChannel, cardPlatform, specialChannels));
     }
 
     /** Delete all orders across both user groups. Restricted to administrators. */

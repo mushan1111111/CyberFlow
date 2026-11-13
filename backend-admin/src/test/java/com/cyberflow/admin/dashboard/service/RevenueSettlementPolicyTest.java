@@ -8,6 +8,12 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class RevenueSettlementPolicyTest {
     @Test
+    void sourceDefaultsToExcelAndRejectsUnknownModes() {
+        assertFalse(RevenueSettlementPolicy.from(Map.of()).automaticChannelPricingEnabled());
+        assertTrue(RevenueSettlementPolicy.from(Map.of("specialChannelSource", "AUTO")).automaticChannelPricingEnabled());
+        assertThrows(IllegalArgumentException.class, () -> RevenueSettlementPolicy.from(Map.of("specialChannelSource", "BOTH")));
+    }
+    @Test
     void appliesRecoveryOnceAtTheSelectedStageAndRepricesPreviouslyImportedCounts() {
         var before = RevenueSettlementPolicy.from(Map.of());
         var after = RevenueSettlementPolicy.from(Map.of("specialChannelSettlementMode", RevenueSettlementPolicy.AFTER));

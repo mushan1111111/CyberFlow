@@ -24,16 +24,29 @@ import static org.mockito.Mockito.*;
 
 class SpecialChannelImportServiceTest {
     @Test
-    void alreadySyncedPlatformNumbersDoNotAddUploadedAmountAgain() throws Exception {
+    void automaticModeStoresUploadsWithoutReportingSettlementAmount() throws Exception {
+        var mapper = mock(SpecialChannelOrderMapper.class);
+        var config = mock(CrawlerConfigService.class);
+        when(config.getRevenueConfig()).thenReturn(Map.of("specialChannelSource", "AUTO"));
+        when(mapper.countImported(anyString())).thenReturn(1);
+        var result = new SpecialChannelImportService(mapper, config).importFile(workbook(List.of(
+                List.of("stored", "A-成员", "2026-11-03", "A", ""))));
+        assertEquals(1, result.get("imported_orders"));
+        assertEquals(false, result.get("included_in_settlement"));
+        assertEquals(new BigDecimal("0.00"), result.get("successful_amount"));
+        verify(mapper).insertOrders(anyList(), anyString());
+    }
+    @Test
+    void uploadedOrdersStillCountWhenPlatformNumbersAreAlreadySynced() throws Exception {
         var mapper = mock(SpecialChannelOrderMapper.class);
         when(mapper.countImported(anyString())).thenReturn(2);
         when(mapper.countAlreadySynced(anyString(),anyList())).thenReturn(1);
         var result = service(mapper).importFile(workbook(List.of(
                 List.of("synced", "A-成员", "2026-11-03", "A", ""),
                 List.of("manual", "A-成员", "2026-11-03", "A", ""))));
-        assertEquals(1,result.get("already_synced_orders"));
-        assertEquals(BigDecimal.ONE,result.get("successful_orders"));
-        assertEquals(new BigDecimal("30.00"),result.get("successful_amount"));
+        assertEquals(0,result.get("already_synced_orders"));
+        assertEquals(new BigDecimal("2"),result.get("successful_orders"));
+        assertEquals(new BigDecimal("60.00"),result.get("successful_amount"));
     }
     @Test
     void importFeedbackPricesOnlyNonExcludedOrdersAtTheConfiguredAmount() throws Exception {
