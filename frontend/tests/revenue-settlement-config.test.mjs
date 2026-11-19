@@ -93,6 +93,22 @@ test('member revenue editor never requests or submits concrete channel names', a
   assert.equal(Object.hasOwn(calls.saved[0], 'specialChannelSource'), false)
 })
 
+test('C4PartyPay merchant allowlist is saved independently of settlement mode', async () => {
+  const { state, calls } = await setup({ c4ChannelMerchants: ['Merchant One'] })
+  assert.deepEqual([...state.form.c4ChannelMerchants], ['Merchant One'])
+  state.form.c4ChannelMerchants.push(' Merchant Two ')
+  await state.handleSave()
+  assert.deepEqual(calls.saved[0].c4ChannelMerchants, ['Merchant One', 'Merchant Two'])
+  assert.equal(calls.saved[0].specialChannelSource, 'EXCEL')
+  state.form.c4ChannelMerchants.push('Merchant One')
+  await state.handleSave()
+  assert.equal(calls.saved.length, 1)
+  assert.match(calls.errors[0], /C4PartyPay 商户/)
+  state.form.c4ChannelMerchants = []
+  await state.handleSave()
+  assert.deepEqual(calls.saved[1].c4ChannelMerchants, [])
+})
+
 test('special source defaults to Excel and administrator can select automatic settlement', async () => {
   const { state, calls } = await setup()
   assert.equal(state.form.specialChannelSource, 'EXCEL')

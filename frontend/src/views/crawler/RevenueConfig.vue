@@ -37,6 +37,17 @@
       </el-form>
     </DataPanel>
 
+    <DataPanel v-if="isAdmin" class="config-section" title="C4PartyPay 通道同步商户">
+      <el-form :model="form" label-width="150px" class="config-form">
+        <el-form-item label="平台商户名称">
+          <el-select v-model="form.c4ChannelMerchants" :disabled="!canEditConfig" multiple filterable allow-create default-first-option placeholder="输入平台商户名称后按 Enter" class="full-width">
+            <el-option v-for="merchant in form.c4ChannelMerchants" :key="merchant" :label="merchant" :value="merchant" />
+          </el-select>
+          <div class="help-text">按平台商户名称精确匹配，只保留名单中的订单通道。名单为空时跳过 C4PartyPay，不影响正常订单同步。</div>
+        </el-form-item>
+      </el-form>
+    </DataPanel>
+
     <DataPanel class="config-section" title="特殊通道结算与组别排除">
       <el-form :model="form" label-width="150px" class="config-form">
         <el-form-item label="排除组别">
@@ -123,7 +134,7 @@ const teacherMapText = ref('{}')
 const userMergeMapText = ref('{}')
 const departedEmployees = ref([])
 const savedSnapshot = ref('')
-const form = reactive({ exchangeRate: 6.73, rateFactor: 0.42, excludedUserGroups: ['AB', 'C', 'D'], specialChannelOrderAmount: 30, specialChannels: [], specialChannelSource: 'EXCEL', specialChannelSettlementMode: 'BEFORE_RECOVERY' })
+const form = reactive({ exchangeRate: 6.73, rateFactor: 0.42, excludedUserGroups: ['AB', 'C', 'D'], specialChannelOrderAmount: 30, specialChannels: [], specialChannelSource: 'EXCEL', specialChannelSettlementMode: 'BEFORE_RECOVERY', c4ChannelMerchants: [] })
 const hasChanges = computed(() => savedSnapshot.value !== snapshot())
 
 function snapshot() {
@@ -150,6 +161,7 @@ async function loadConfig() {
   form.specialChannelOrderAmount = Number(response.data?.specialChannelOrderAmount ?? 30)
   form.specialChannels = response.data?.specialChannels || []
   form.specialChannelSource = response.data?.specialChannelSource || 'EXCEL'
+  form.c4ChannelMerchants = isAdmin.value ? response.data?.c4ChannelMerchants || [] : []
   try { availableChannels.value = isAdmin.value ? (await getRevenueChannels()).data || [] : [] } catch { availableChannels.value = [] }
   form.specialChannelSettlementMode = response.data?.specialChannelSettlementMode || 'BEFORE_RECOVERY'
   leaderConfigText.value = JSON.stringify(response.data?.leaderConfig || {}, null, 2)
@@ -201,6 +213,9 @@ function buildPayload() {
   const specialChannels = form.specialChannels.map(channel => channel.trim())
   if (specialChannels.length > 100 || specialChannels.some(channel => !channel || channel.length > 100)
       || new Set(specialChannels).size !== specialChannels.length) throw new Error('特殊通道不能为空、重复或超过 100 字符')
+  const c4ChannelMerchants = form.c4ChannelMerchants.map(merchant => merchant.trim())
+  if (c4ChannelMerchants.length > 100 || c4ChannelMerchants.some(merchant => !merchant || merchant.length > 100 || /\p{Cc}/u.test(merchant))
+      || new Set(c4ChannelMerchants).size !== c4ChannelMerchants.length) throw new Error('C4PartyPay 商户最多 100 个，名称不能为空、重复、包含控制字符或超过 100 字符')
   const numeric = [form.exchangeRate, form.rateFactor]
   if (numeric.some(value => !Number.isFinite(Number(value)) || Number(value) < 0)
       || Number(form.exchangeRate) <= 0
@@ -216,7 +231,7 @@ function buildPayload() {
     exchangeRate: Number(form.exchangeRate),
     rateFactor: Number(form.rateFactor),
     excludedUserGroups,
-    ...(isAdmin.value ? { specialChannels, specialChannelSource: form.specialChannelSource } : {}),
+    ...(isAdmin.value ? { specialChannels, specialChannelSource: form.specialChannelSource, c4ChannelMerchants } : {}),
     specialChannelOrderAmount: Number(form.specialChannelOrderAmount),
     specialChannelSettlementMode: form.specialChannelSettlementMode,
     leaderConfig: parseObject(leaderConfigText.value, '组长配置'),

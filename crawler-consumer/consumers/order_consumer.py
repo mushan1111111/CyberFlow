@@ -21,6 +21,7 @@ from loguru import logger
 from consumers.base_consumer import BaseConsumer
 from crawlers.order_crawler import AsyncOrderCrawler
 from crawlers.order_channel_crawler import AsyncOrderChannelCrawler, channel_matches
+from crawlers.c4_channel_crawler import AsyncC4ChannelCrawler, BASE_URL as C4_BASE_URL
 from consumers.order_channel_cache import source_key, refresh_channel_cache
 from crawlers.admin_api_http import AdminApiError
 from crawlers.site_index_crawler import normalize_domain, normalize_datetime
@@ -121,7 +122,8 @@ class OrderConsumer(BaseConsumer):
                 await self.repo.wait_for_task_control(task_id)
                 await self.append_task_log(self.repo, task_id, message)
 
-            enrich_channels = _as_bool(strategy.get("enrichPaymentChannel", False))
+            enrich_channels = (_as_bool(strategy.get("enrichPaymentChannel", False))
+                               or (strategy.get("c4ChannelApi") or {}).get("enabled") is True)
             time_cursor_key = f"order_merchant_time_{user_group}"
             since_time = await self.repo.get_cursor(time_cursor_key)
             await self.append_task_log(self.repo,task_id,f"订单时间游标={since_time or '首次历史基线'}")
@@ -189,16 +191,33 @@ class OrderConsumer(BaseConsumer):
             await self.repo.close()
 
     async def _enrich_order_channels(self, user_group, strategy, task_id, on_retry):
-        platform = strategy.get("channelPlatform", {})
-        base_url = str(platform.get("baseUrl") or "").strip()
-        username, password = platform.get("username"), platform.get("password")
-        if not base_url or not username or not password or password == "******":
-            await self.append_task_log(self.repo, task_id, "通道补充已跳过：请配置站点 Admin API 账号及通道接口地址")
-            return
-        crawler = AsyncOrderChannelCrawler(base_url, username, password,
-                    verify_ssl=_as_bool(platform.get("verifySsl", True)),
-                    page_size=int(strategy.get("pageSize", 100)), on_retry=on_retry, on_page=on_retry)
-        source = source_key(base_url, username)
+        c4_platform = strategy.get("c4ChannelApi") or {}
+        use_c4 = c4_platform.get("enabled") is True
+        if use_c4:
+            account, password = c4_platform.get("account"), c4_platform.get("password")
+            if not account or not password or password == "******":
+                await self.append_task_log(self.repo, task_id, "C4PartyPay 通道补充已跳过：请配置平台账号和密码")
+                return
+            configured_merchants = c4_platform.get("merchants")
+            merchants = sorted({name.strip() for name in configured_merchants if isinstance(name, str) and name.strip()}) \
+                if isinstance(configured_merchants, list) else []
+            if not merchants:
+                await self.append_task_log(self.repo, task_id, "C4PartyPay 通道补充已跳过：请在收入参数配置同步商户")
+                return
+            start_date = c4_platform.get("startDate") or ""
+            crawler = AsyncC4ChannelCrawler(account, password, merchants, start_date, on_retry=on_retry)
+            source = source_key(C4_BASE_URL, account, "c4-platform-tenant-allowlist", start_date, json.dumps(merchants, ensure_ascii=False))
+        else:
+            platform = strategy.get("channelPlatform", {})
+            base_url = str(platform.get("baseUrl") or "").strip()
+            username, password = platform.get("username"), platform.get("password")
+            if not base_url or not username or not password or password == "******":
+                await self.append_task_log(self.repo, task_id, "通道补充已跳过：请配置站点 Admin API 账号及通道接口地址")
+                return
+            crawler = AsyncOrderChannelCrawler(base_url, username, password,
+                        verify_ssl=_as_bool(platform.get("verifySsl", True)),
+                        page_size=int(strategy.get("pageSize", 100)), on_retry=on_retry, on_page=on_retry)
+            source = source_key(base_url, username)
         message = await refresh_channel_cache(self.repo.pool, crawler, source)
         await self.append_task_log(self.repo, task_id, message)
         updates = []
@@ -230,8 +249,9 @@ class OrderConsumer(BaseConsumer):
                         "WHERE user_group=%s AND LOWER(CASE WHEN LEFT(TRIM(product_host),4)='www.' "
                         "THEN SUBSTRING(TRIM(product_host),5) ELSE TRIM(product_host) END) COLLATE utf8mb4_bin=%s "
                         "AND merchant_order_num COLLATE utf8mb4_bin=%s", list(dict.fromkeys(updates)))
+        fields = "通道" if use_c4 else "通道与平台编号"
         await self.append_task_log(self.repo, task_id,
-            f"通道补充完成：缓存匹配 {matched} 笔，实际更新 {len(updates)} 笔，未匹配 {len(rows)-matched} 笔，歧义匹配键 {ambiguous} 个；仅更新通道与平台编号")
+            f"通道补充完成：本组历史订单中缓存匹配 {matched} 笔，实际更新 {len(updates)} 笔，未命中缓存 {len(rows)-matched} 笔，歧义匹配键 {ambiguous} 个；仅更新{fields}")
 
     async def _save_orders(self, records: list[dict], user_group: str) -> int:
         """批量写入订单数据，关联 site_info 表补全站点上下文。

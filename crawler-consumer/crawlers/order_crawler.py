@@ -18,6 +18,19 @@ from crawlers.admin_api_http import AdminApiError, request_admin_json
 from crawlers.site_index_crawler import normalize_domain, normalize_datetime
 
 
+def payment_api_token(data) -> str | None:
+    if not isinstance(data, dict):
+        return None
+    payload = data.get("data")
+    for source in (payload, data):
+        if isinstance(source, dict):
+            for key in ("token", "access_token"):
+                token = source.get(key)
+                if isinstance(token, str) and token.strip():
+                    return token.strip()
+    return None
+
+
 class AsyncOrderCrawler:
     """异步订单爬虫 —— 从支付平台 API 获取订单数据。
 
@@ -80,8 +93,8 @@ class AsyncOrderCrawler:
                 json=payload, on_retry=self.on_retry, validate_business=False,
             )
             last_response = data
-            token = self._extract_token(data)
-            if isinstance(token, str) and token.strip():
+            token = payment_api_token(data)
+            if token:
                 self.api_prefix = api_prefix
                 self.token = token
                 logger.success(f"🔓 Order crawler logged in via {api_prefix}")
@@ -91,19 +104,6 @@ class AsyncOrderCrawler:
                 break
 
         raise AdminApiError("支付平台登录失败：未返回有效令牌，请检查账号、密码或平台验证要求")
-
-    def _extract_token(self, data) -> str | None:
-        if not isinstance(data, dict):
-            return None
-        payload = data.get("data", {})
-        if isinstance(payload, dict):
-            return (
-                payload.get("token")
-                or payload.get("access_token")
-                or data.get("token")
-                or data.get("access_token")
-            )
-        return data.get("token") or data.get("access_token")
 
     def _should_try_next_login(self, data) -> bool:
         if not isinstance(data, dict):

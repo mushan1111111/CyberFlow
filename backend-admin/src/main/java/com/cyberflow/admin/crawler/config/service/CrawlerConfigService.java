@@ -23,7 +23,9 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -41,6 +43,8 @@ import java.util.Set;
 public class CrawlerConfigService {
 
     private static final String MASK = "******";
+    private static final String C4_CHANNEL_API = "c4ChannelApi";
+    private static final String C4_CHANNEL_MERCHANTS = "c4ChannelMerchants";
 
     /** Default US-market SEO brief used when the operator has not supplied a custom prompt. */
 
@@ -60,7 +64,8 @@ public class CrawlerConfigService {
         for (CrawlerRuntimeConfig row : rows) {
             if (Set.of("aiGeneration","imageGeneration").contains(row.getConfigGroup())) continue;
             Map<String, Object> group = group(result, row.getConfigGroup());
-            Object value = decodeValue(row.getConfigValue());
+            Object value = C4_CHANNEL_API.equals(row.getConfigGroup()) && !"enabled".equals(row.getConfigKey())
+                    ? row.getConfigValue() : decodeValue(row.getConfigValue());
             if (masked && row.getSensitive() != null && row.getSensitive() == 1 && value != null && !String.valueOf(value).isBlank()) {
                 value = MASK;
             }
@@ -86,10 +91,50 @@ public class CrawlerConfigService {
                 if (MASK.equals(value)) {
                     continue;
                 }
+                if (C4_CHANNEL_API.equals(group)) {
+                    value = normalizeC4ChannelSetting(key, value);
+                }
                 upsertRuntime(group, key, value, isSensitiveKey(key));
             }
         }
         return getRuntimeConfig(true);
+    }
+
+    private static Object normalizeC4ChannelSetting(String key, Object value) {
+        if ("enabled".equals(key) && value instanceof Boolean) return value;
+        if (value instanceof String text) {
+            if ("account".equals(key)) return text.trim();
+            if ("password".equals(key)) return text;
+            if ("startDate".equals(key)) {
+                String date = text.trim();
+                if (date.isEmpty()) return date;
+                if (date.matches("(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}")) {
+                    try {
+                        return LocalDate.parse(date).toString();
+                    } catch (DateTimeParseException error) {
+                        throw new IllegalArgumentException("C4PartyPay 起始日期无效");
+                    }
+                }
+                throw new IllegalArgumentException("C4PartyPay 起始日期必须为 YYYY-MM-DD");
+            }
+        }
+        throw new IllegalArgumentException("无效的 C4PartyPay 同步配置");
+    }
+
+    private static List<String> normalizeC4ChannelMerchants(Object value) {
+        if (!(value instanceof List<?> items) || items.size() > 100) {
+            throw new IllegalArgumentException("C4PartyPay 商户必须为数组，最多 100 个");
+        }
+        Set<String> unique = new HashSet<>();
+        List<String> merchants = new ArrayList<>();
+        for (Object item : items) {
+            String name = item instanceof String text ? text.trim() : "";
+            if (name.isBlank() || name.length() > 100 || name.chars().anyMatch(Character::isISOControl) || !unique.add(name)) {
+                throw new IllegalArgumentException("C4PartyPay 商户名称不能为空、重复、包含控制字符或超过 100 字符");
+            }
+            merchants.add(name);
+        }
+        return merchants;
     }
 
     /** Dedicated write path for commission and income parameters. */
@@ -97,7 +142,8 @@ public class CrawlerConfigService {
     public Map<String, Object> updateRevenueConfig(Map<String, Object> body) {
         Set<String> allowed = Set.of(
             "exchangeRate", "rateFactor", "leaderConfig", "teacherMap", "userMergeMap",
-            "departedEmployees", "excludedUserGroups", "specialChannelOrderAmount", "specialChannelSettlementMode", "specialChannels", "specialChannelSource"
+            "departedEmployees", "excludedUserGroups", "specialChannelOrderAmount", "specialChannelSettlementMode", "specialChannels", "specialChannelSource",
+            C4_CHANNEL_MERCHANTS
         );
         for (Map.Entry<String, Object> entry : body.entrySet()) {
             if (!allowed.contains(entry.getKey())) continue;
@@ -105,6 +151,7 @@ public class CrawlerConfigService {
             Object value = switch (entry.getKey()) {
                 case "userMergeMap" -> normalizeUserMergeMap(entry.getValue());
                 case "departedEmployees" -> normalizeDepartedEmployees(entry.getValue());
+                case C4_CHANNEL_MERCHANTS -> normalizeC4ChannelMerchants(entry.getValue());
                 default -> entry.getValue();
             };
             validateRevenueValue(entry.getKey(), value);
@@ -209,6 +256,14 @@ public class CrawlerConfigService {
     public Map<String, Object> getOrderStrategy() {
         Map<String, Object> cfg = getRuntimeConfig(false);
         Map<String, Object> strategy = new LinkedHashMap<>(group(cfg, "orderStrategy"));
+        strategy.remove(C4_CHANNEL_API);
+        Map<String, Object> c4Platform = new LinkedHashMap<>(group(cfg, C4_CHANNEL_API));
+        if (Boolean.TRUE.equals(c4Platform.get("enabled"))) {
+            c4Platform.put("merchants", group(cfg, "revenue").get(C4_CHANNEL_MERCHANTS));
+            strategy.put(C4_CHANNEL_API, c4Platform);
+            strategy.remove("channelPlatform");
+            return strategy;
+        }
         Map<String, Object> platform = new LinkedHashMap<>(group(cfg, "adminApi"));
         String url = String.valueOf(strategy.getOrDefault("channelApiBaseUrl", "")).trim();
         if (!url.isBlank()) platform.put("baseUrl", url);
@@ -477,6 +532,7 @@ public class CrawlerConfigService {
             "pageSize", 100,
             "initialOrderId", "0"
         )));
+        root.put(C4_CHANNEL_API, new LinkedHashMap<>(Map.of("enabled", false, "account", "", "password", "", "startDate", "")));
         root.put("revenue", new LinkedHashMap<>(Map.of(
             "exchangeRate", 6.73,
             "rateFactor", 0.42,
@@ -500,6 +556,7 @@ public class CrawlerConfigService {
             "departedEmployees", new ArrayList<>()
         )));
         ((Map<String, Object>) root.get("revenue")).put("specialChannelSource", "EXCEL");
+        ((Map<String, Object>) root.get("revenue")).put(C4_CHANNEL_MERCHANTS, List.of());
         return root;
     }
 
