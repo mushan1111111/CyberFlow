@@ -29,6 +29,21 @@ public interface RevenueMapper {
                                                 @Param("startDate") String startDate,
                                                 @Param("endDate") String endDate);
 
+    @Select({"<script>",
+            "SELECT o.admin_name, o.user_group, COUNT(*) AS special_orders", OrderMapper.SPECIAL_FROM_SQL,
+            "WHERE (#{userGroup} IS NULL OR o.user_group = #{userGroup})",
+            "AND (#{ownerName} IS NULL OR FIND_IN_SET(o.admin_name, #{ownerName}) &gt; 0",
+            "<if test='teacherSuffixes != null and !teacherSuffixes.isEmpty()'> OR",
+            "<foreach collection='teacherSuffixes' item='suffix' separator=' OR '>o.admin_name LIKE CONCAT('%', #{suffix})</foreach>",
+            "</if>)",
+            "AND o.create_time &gt;= CONCAT(#{startDate}, ' 00:00:00')",
+            "AND o.create_time &lt; DATE_ADD(#{endDate}, INTERVAL 1 DAY)",
+            "GROUP BY o.admin_name, o.user_group", "</script>"})
+    List<Map<String, Object>> syncedSpecialOrderCounts(@Param("userGroup") String userGroup,
+            @Param("ownerName") String ownerName, @Param("teacherSuffixes") List<String> teacherSuffixes,
+            @Param("startDate") String startDate, @Param("endDate") String endDate,
+            @Param("specialChannels") List<String> specialChannels);
+
     // Special-channel identity is independent of daily email/address dedupe.
     String CHANNEL_IDENTITY_SQL = "CAST(JSON_ARRAY(UPPER(TRIM(user_group)), "
             + OrderMapper.NORMALIZED_PRODUCT_HOST_SQL + ", merchant_order_num) AS BINARY)";
@@ -96,10 +111,35 @@ public interface RevenueMapper {
             "THEN SUBSTRING(TRIM(current_site.site_domain), 5) ELSE TRIM(current_site.site_domain) END) " +
             "= r.site_domain))";
 
+    @Select({"<script>",
+            "SELECT TRIM(COALESCE(s.server_name, '')) AS server_name, TRIM(COALESCE(s.server_ip, '')) AS server_ip,",
+            "COUNT(DISTINCT s.site_domain) AS total_site, COUNT(DISTINCT o.order_key) AS total_order_count,",
+            "COUNT(DISTINCT CASE WHEN o.create_time &gt;= #{twoMonthsAgo} AND o.create_time &lt; #{lastMonth} THEN o.order_key END) AS last_two_month_order_count,",
+            "COUNT(DISTINCT CASE WHEN o.create_time &gt;= #{lastMonth} AND o.create_time &lt; #{currentMonth} THEN o.order_key END) AS last_month_order_count,",
+            "COUNT(DISTINCT CASE WHEN o.create_time &gt;= #{currentMonth} THEN o.order_key END) AS current_month_order_count",
+            "FROM site_info s LEFT JOIN (SELECT " + OrderMapper.NORMALIZED_PRODUCT_HOST_SQL + " AS host,",
+            OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " AS order_key, create_time FROM orders",
+            "WHERE TRIM(COALESCE(product_host, '')) != '' AND create_time &lt; #{tomorrow}) o",
+            "ON LOWER(CASE WHEN LEFT(TRIM(s.site_domain), 4) = 'www.' THEN SUBSTRING(TRIM(s.site_domain), 5) ELSE TRIM(s.site_domain) END) = o.host",
+            "WHERE (#{userGroup} IS NULL OR s.user_group = #{userGroup})",
+            "AND (TRIM(COALESCE(s.server_name, '')) != '' OR TRIM(COALESCE(s.server_ip, '')) != '')",
+            "GROUP BY TRIM(COALESCE(s.server_name, '')), TRIM(COALESCE(s.server_ip, ''))",
+            "ORDER BY total_order_count DESC, server_name, server_ip", "</script>"})
+    List<Map<String, Object>> serverOrderStats(@Param("userGroup") String userGroup,
+            @Param("twoMonthsAgo") String twoMonthsAgo, @Param("lastMonth") String lastMonth,
+            @Param("currentMonth") String currentMonth, @Param("tomorrow") String tomorrow);
+
+    String BUILD_VALID_ORDER_COUNTS_SQL =
+            "COUNT(DISTINCT CASE WHEN site_tag != 1 AND " + OrderStatusSql.VALID_SQL + " THEN "
+            + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " END) AS regular_valid_orders, "
+            + "COUNT(DISTINCT CASE WHEN site_tag = 1 AND " + OrderStatusSql.VALID_SQL + " THEN "
+            + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " END) AS batch_valid_orders,";
+
     /** Whole-group totals, including paid orders whose administrator is not yet assigned. */
     @Select({"<script>",
             "SELECT user_group, COUNT(DISTINCT " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + ") AS total_orders,",
             "COUNT(DISTINCT CASE WHEN " + OrderStatusSql.VALID_SQL + " THEN " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " END) AS valid_orders,",
+            BUILD_VALID_ORDER_COUNTS_SQL,
             "COUNT(DISTINCT CASE WHEN pay_status_text = '已支付' THEN " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " END) AS successful_orders,",
             "COUNT(DISTINCT CASE WHEN site_tag = 0 THEN " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " END) AS standalone_orders,",
             "COUNT(DISTINCT CASE WHEN site_tag = 1 THEN " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " END) AS batch_orders,",
@@ -129,6 +169,7 @@ public interface RevenueMapper {
     @Select({"<script>",
             "SELECT admin_name, user_group, COUNT(DISTINCT " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + ") AS total_orders,",
             "COUNT(DISTINCT CASE WHEN " + OrderStatusSql.VALID_SQL + " THEN " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " END) AS valid_orders,",
+            BUILD_VALID_ORDER_COUNTS_SQL,
             "COUNT(DISTINCT CASE WHEN pay_status_text = '已支付' THEN " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " END) AS successful_orders,",
             "COUNT(DISTINCT CASE WHEN site_tag = 0 THEN " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " END) AS standalone_orders,",
             "COUNT(DISTINCT CASE WHEN site_tag = 1 THEN " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " END) AS batch_orders,",

@@ -52,6 +52,7 @@ class ExcludedGroupQueryInterceptorTest {
         params.put("ownerName", null);
         params.put("teacherSuffixes", List.of("-mentor"));
         params.put("channels", List.of("mutiwp"));
+        params.put("specialChannels", List.of("mutiwp"));
         params.put("startDate", "2026-10-01");
         params.put("endDate", "2026-10-31");
         params.put("siteCreatedMonth", "2026-10");

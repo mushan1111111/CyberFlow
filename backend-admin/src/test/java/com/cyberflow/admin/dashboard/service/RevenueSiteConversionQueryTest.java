@@ -10,8 +10,46 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class RevenueSiteConversionQueryTest {
+    @Test
+    @SuppressWarnings("unchecked")
+    void personalAndLeaderHundredSiteRatesUseSeparateBuildTypesAndServerRatesUseTheirSiteCount() {
+        var mapper = mock(RevenueMapper.class);
+        var config = mock(com.cyberflow.admin.crawler.config.service.CrawlerConfigService.class);
+        var scopes = mock(com.cyberflow.admin.common.DataScopeService.class);
+        when(scopes.current()).thenReturn(com.cyberflow.admin.common.DataScope.all());
+        when(config.getRevenueConfig()).thenReturn(Map.of("departedEmployees", List.of()));
+        var orderCounts = Map.<String, Object>of("admin_name", "alice", "user_group", "A", "valid_orders", 22,
+                "regular_valid_orders", 16, "batch_valid_orders", 6);
+        when(mapper.adminOrderStats(any(), any(), any(), any(), any())).thenReturn(List.of(orderCounts));
+        when(mapper.groupOrderStats(any(), any(), any())).thenReturn(List.of(orderCounts));
+        when(mapper.adminSiteStats(any(), any(), any(), any(), any())).thenReturn(List.of(
+                Map.of("admin_name", "alice", "user_group", "A", "site_count", 100, "batch_site_count", 20)));
+        when(mapper.serverOrderStats(any(), any(), any(), any(), any())).thenReturn(List.of(
+                Map.of("server_name", "fixture", "total_site", 20, "total_order_count", 10,
+                        "last_two_month_order_count", 3, "last_month_order_count", 2, "current_month_order_count", 4)));
+        var service = new RevenueSummaryService(mapper, config, scopes, new com.fasterxml.jackson.databind.ObjectMapper());
+        var report = service.summarize("A", "2026-11-01", "2026-11-10");
+        for (String key : List.of("personal_performance", "leader_summary")) {
+            var row = ((List<Map<String, Object>>) report.get(key)).get(0);
+            assertEquals(new java.math.BigDecimal("2.00"), row.get("hundred_site_conversion_rate"));
+            assertEquals(new java.math.BigDecimal("3.00"), row.get("batch_hundred_site_conversion_rate"));
+            assertEquals(new java.math.BigDecimal("22.00"), row.get("order_conversion_rate"));
+        }
+        var server = ((List<Map<String, Object>>) report.get("server_order_summary")).get(0);
+        assertEquals(new java.math.BigDecimal("50.00"), server.get("total_order_rate"));
+        assertEquals(new java.math.BigDecimal("15.00"), server.get("last_two_month_rate"));
+        assertEquals(new java.math.BigDecimal("10.00"), server.get("last_month_rate"));
+        assertEquals(new java.math.BigDecimal("20.00"), server.get("current_month_rate"));
+        when(scopes.current()).thenReturn(new com.cyberflow.admin.common.DataScope(false, false, "alice", List.of(), java.util.Set.of()));
+        assertFalse(service.summarize("A", "2026-11-01", "2026-11-10").containsKey("server_order_summary"));
+    }
+
     @Test
     void personalSiteStatsUseCurrentSiteListAndDateFilteredValidOrderSites() {
         Configuration configuration = new Configuration();

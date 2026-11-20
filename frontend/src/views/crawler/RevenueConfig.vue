@@ -23,7 +23,7 @@
         <div><span>当前汇率</span><strong>{{ number(form.exchangeRate, 4) }}</strong></div>
         <div><span>折算系数</span><strong>{{ percent(form.rateFactor) }}</strong></div>
         <div><span>组长提成</span><strong class="fixed-rule">固定 2%</strong></div>
-        <div><span>普通提成阶梯</span><strong class="fixed-rule">3% / 5% / 8%</strong><small>≤3万 / ≤8万 / &gt;8万</small></div>
+        <div><span>普通与特殊通道提成阶梯</span><strong class="fixed-rule">3% / 5% / 8%</strong><small>各自计档：≤3万 / ≤8万 / &gt;8万</small></div>
         <div><span>批量站点提成</span><strong class="fixed-rule">2% / 4% / 6%</strong><small>&lt;5万 / 5–15万 / &gt;15万</small></div>
       </div>
 
@@ -64,10 +64,10 @@
           <div class="help-text">每次只使用选中的来源入账。切换后按所选来源重新计算历史报表，另一来源的数据保留。</div>
         </el-form-item>
         <el-form-item v-if="isAdmin" label="特殊通道">
-          <el-select v-model="form.specialChannels" :disabled="!canEditConfig || form.specialChannelSource !== 'AUTO'" multiple filterable allow-create default-first-option placeholder="选择自动统计的通道" class="full-width">
+          <el-select v-model="form.specialChannels" :disabled="!canEditConfig" multiple filterable allow-create default-first-option placeholder="选择要统计的同步通道" class="full-width">
             <el-option v-for="channel in channelOptions" :key="channel" :label="channel" :value="channel" />
           </el-select>
-          <div class="help-text">自动模式按配置通道的 Visa 订单统计；Excel 模式以上传的已去重订单为准。每笔金额、结算方式和提成规则共用。</div>
+          <div class="help-text">配置通道用于显示同步的有效去重订单。自动模式使用这些订单入账；Excel 模式仅使用上传记录入账。每笔金额、结算方式和提成规则共用。</div>
         </el-form-item>
         <el-form-item label="每笔订单金额">
           <el-input-number v-model="form.specialChannelOrderAmount" :disabled="!canEditConfig" :min="0" :max="1000000" :precision="2" :step="10" />
@@ -79,7 +79,7 @@
             <el-option label="回款后计入" value="AFTER_RECOVERY" />
           </el-select>
           <div class="help-text">特殊通道成功金额 = 去重订单数 × {{ number(form.specialChannelOrderAmount) }} 美元。</div>
-          <div class="help-text">{{ form.specialChannelSettlementMode === 'AFTER_RECOVERY' ? '回款后成功金额 = 普通成功金额 × 回款系数 + 特殊通道成功金额' : '回款后成功金额 =（普通成功金额 + 特殊通道成功金额）× 回款系数' }}。按回款后金额换算人民币并计算提成，实习生同步和组长提成采用同一规则。</div>
+          <div class="help-text">{{ form.specialChannelSettlementMode === 'AFTER_RECOVERY' ? '回款后成功金额 = 正常通道成功金额 × 回款系数 + 特殊通道成功金额' : '回款后成功金额 =（正常通道成功金额 + 特殊通道成功金额）× 回款系数' }}。特殊通道换算为人民币后独立计算提成，不进入普通或批量提成基数；组长的小组提成也按通道分开。</div>
         </el-form-item>
       </el-form>
     </DataPanel>

@@ -40,6 +40,18 @@ async function setup(importer, roles = ['ROLE_ADMIN'], overrides = {}) {
   return { state: script.namespace.default.setup({}, { expose() {} }), calls }
 }
 
+test('revenue sorting uses numeric values and the displayed monthly conversion fallback', async () => {
+  const { state } = await setup(async () => ({}))
+  const amount = state.revenueNumericSort('recovered_successful_amount_rmb')
+  assert.equal(amount.sortable, true)
+  assert.equal(amount.prop, 'recovered_successful_amount_rmb')
+  assert.ok(amount.sortBy({ recovered_successful_amount_rmb: '9.50' }) < amount.sortBy({ recovered_successful_amount_rmb: '100.00' }))
+  assert.equal(amount.sortBy({ recovered_successful_amount_rmb: null }), -Infinity)
+  const rate = state.revenueNumericSort('order_conversion_rate', 'conversion_rate')
+  assert.equal(rate.sortBy({ conversion_rate: '18.20' }), 18.2)
+  assert.equal(rate.sortBy({ order_conversion_rate: 0, conversion_rate: '18.20' }), 0)
+})
+
 test('upload refreshes the selected period and retains the import result with unassigned warnings', async () => {
   const result = { imported_orders: 3, duplicate_orders: 2, unassigned_orders: 1, successful_orders: 1.5, successful_amount: 90, warnings: ['缺少建站人'] }
   const { state, calls } = await setup(async () => ({ data: result }))
