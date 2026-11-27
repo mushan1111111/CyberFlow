@@ -35,6 +35,7 @@ public class RabbitMQConfig {
 
     /** 站点爬取队列，用于接收站点数据采集任务 */
     public static final String QUEUE_SITE_CRAWL = "site.crawl";
+    public static final String QUEUE_SITE_BEHAVIOR = "site.behavior.logpilot";
 
     /** 订单爬取队列，用于接收订单数据采集任务 */
     public static final String QUEUE_ORDER_CRAWL = "order.crawl";
@@ -49,6 +50,7 @@ public class RabbitMQConfig {
 
     /** 站点爬取路由键，匹配站点爬取任务消息 */
     public static final String RK_SITE = "crawler.task.site";
+    public static final String RK_SITE_BEHAVIOR = "crawler.task.site-behavior.logpilot";
 
     /** 订单爬取路由键，匹配订单爬取任务消息 */
     public static final String RK_ORDER = "crawler.task.order";
@@ -142,6 +144,19 @@ public class RabbitMQConfig {
     @Bean
     public Binding siteBinding() {
         return BindingBuilder.bind(siteCrawlQueue()).to(taskExchange()).with(RK_SITE);
+    }
+
+    @Bean
+    public Queue siteBehaviorQueue() {
+        return QueueBuilder.durable(QUEUE_SITE_BEHAVIOR)
+                .deadLetterExchange(EXCHANGE_DLX)
+                .deadLetterRoutingKey(RK_DEAD)
+                .build();
+    }
+
+    @Bean
+    public Binding siteBehaviorBinding() {
+        return BindingBuilder.bind(siteBehaviorQueue()).to(taskExchange()).with(RK_SITE_BEHAVIOR);
     }
 
     /**

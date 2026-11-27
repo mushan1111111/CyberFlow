@@ -131,6 +131,7 @@ const routePermissions = {
   '/dashboard/sites': 'dashboard:site:view',
   '/dashboard/orders': 'dashboard:order:view',
   '/dashboard/site-order-ranking': 'dashboard:order:view',
+  '/dashboard/site-behavior': 'dashboard:behavior:view',
   '/dashboard/site-health': 'crawler:health:view',
   '/indexing/sites': 'dashboard:site:view',
   '/indexing/builders': 'dashboard:site:view',
@@ -174,6 +175,7 @@ const fallbackMenus = [
     { id: 12, menuName: '站点与收录', path: '/dashboard/sites' },
     { id: 13, menuName: '订单列表', path: '/dashboard/orders' },
     { id: 'site-order-ranking', menuName: '站点订单排行', path: '/dashboard/site-order-ranking' },
+    { id: 'site-behavior', menuName: '加购与结算分析', path: '/dashboard/site-behavior' },
     { id: 76, menuName: '站点健康检查', path: '/dashboard/site-health' },
   ] },
   { id: 2, menuName: '数据同步', icon: 'RefreshRight', children: [

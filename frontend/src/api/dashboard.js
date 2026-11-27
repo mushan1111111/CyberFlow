@@ -63,6 +63,28 @@ export function getSiteOrderRanking(params) {
   return request.get('/admin/dashboard/site-order-ranking', { params })
 }
 
+export function getSiteBehaviorState() {
+  return request.get('/admin/dashboard/site-behavior')
+}
+
+export function getSiteBehaviorReport(taskId) {
+  return request.get(`/admin/dashboard/site-behavior/${taskId}`)
+}
+
+export function runSiteBehavior(dateRange) {
+  return request.post('/admin/dashboard/site-behavior', dateRange)
+}
+
+/** 读取手动 UA 规则（追加到内置 LogPilot UA 规则库）。 */
+export function getSiteBehaviorRules() {
+  return request.get('/admin/dashboard/site-behavior/rules')
+}
+
+/** 保存手动 UA 规则，下一次读取日报时生效。 */
+export function updateSiteBehaviorRules(payload) {
+  return request.put('/admin/dashboard/site-behavior/rules', payload)
+}
+
 /** 管理员清空全部站点资料及收录历史，保留订单与商品。 */
 export function clearAllSites() {
   return request.delete('/admin/dashboard/sites/clear')

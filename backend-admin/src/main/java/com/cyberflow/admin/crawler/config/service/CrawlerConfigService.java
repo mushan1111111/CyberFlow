@@ -62,7 +62,7 @@ public class CrawlerConfigService {
             new LambdaQueryWrapper<CrawlerRuntimeConfig>().orderByAsc(CrawlerRuntimeConfig::getConfigGroup)
         );
         for (CrawlerRuntimeConfig row : rows) {
-            if (Set.of("aiGeneration","imageGeneration").contains(row.getConfigGroup())) continue;
+            if (Set.of("aiGeneration", "imageGeneration", "siteQuality", "uaRules").contains(row.getConfigGroup())) continue;
             Map<String, Object> group = group(result, row.getConfigGroup());
             Object value = C4_CHANNEL_API.equals(row.getConfigGroup()) && !"enabled".equals(row.getConfigKey())
                     ? row.getConfigValue() : decodeValue(row.getConfigValue());
@@ -78,7 +78,7 @@ public class CrawlerConfigService {
     @SuppressWarnings("unchecked")
     public Map<String, Object> updateRuntimeConfig(Map<String, Object> body) {
         for (Map.Entry<String, Object> groupEntry : body.entrySet()) {
-            if (Set.of("revenue","aiGeneration","imageGeneration").contains(groupEntry.getKey())) {
+            if (Set.of("revenue", "aiGeneration", "imageGeneration", "siteQuality", "uaRules").contains(groupEntry.getKey())) {
                 continue;
             }
             if (!(groupEntry.getValue() instanceof Map<?, ?> rawGroup)) {
@@ -210,6 +210,21 @@ public class CrawlerConfigService {
     public Map<String, Object> getSiteHealthStrategy() {
         Map<String, Object> cfg = getRuntimeConfig(false);
         return group(cfg, "siteHealth");
+    }
+
+    public Map<String, Object> getSiteQualityStrategy() {
+        Map<String, Object> settings = new LinkedHashMap<>(Map.of("enabled", false, "allSites", false, "domains", List.of()));
+        runtimeConfigMapper.selectList(new LambdaQueryWrapper<CrawlerRuntimeConfig>()
+                .eq(CrawlerRuntimeConfig::getConfigGroup, "siteQuality"))
+                .forEach(row -> settings.put(row.getConfigKey(), decodeValue(row.getConfigValue())));
+        return settings;
+    }
+
+    @Transactional
+    public void updateSiteQualityStrategy(boolean enabled, boolean allSites, List<String> domains) {
+        upsertRuntime("siteQuality", "enabled", enabled, false);
+        upsertRuntime("siteQuality", "allSites", allSites, false);
+        upsertRuntime("siteQuality", "domains", domains, false);
     }
 
     @Transactional

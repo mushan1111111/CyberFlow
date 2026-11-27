@@ -1,0 +1,1167 @@
+{
+  "version": 1,
+  "_comment": "中心端非 Google 爬虫 UA 特征库。可新增或修改 entries，enabled=false 可停用。命中只表示 UA 特征。",
+  "match_method": "case_insensitive_literal_token",
+  "seed_source": "保留原 BOT_TOKENS 条目，新增条目来自运营方文档、Cloudflare 检测文档或本地日报 UA 样本。",
+  "entries": [
+    {
+      "id": "serpstatbot",
+      "name": "serpstatbot",
+      "enabled": true,
+      "ua_tokens": [
+        "serpstatbot"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "bingbot",
+      "name": "bingbot",
+      "enabled": true,
+      "ua_tokens": [
+        "bingbot"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "bingpreview",
+      "name": "BingPreview",
+      "enabled": true,
+      "ua_tokens": [
+        "BingPreview"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "saasbrowserbot",
+      "name": "SaaSBrowserBot",
+      "enabled": true,
+      "ua_tokens": [
+        "SaaSBrowserBot"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "mj12bot",
+      "name": "MJ12bot",
+      "enabled": true,
+      "ua_tokens": [
+        "MJ12bot"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "modatscanner",
+      "name": "ModatScanner",
+      "enabled": true,
+      "ua_tokens": [
+        "ModatScanner"
+      ],
+      "category": "扫描器 UA 特征"
+    },
+    {
+      "id": "ahrefsbot",
+      "name": "AhrefsBot",
+      "enabled": true,
+      "ua_tokens": [
+        "AhrefsBot"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "semrushbot",
+      "name": "SemrushBot",
+      "enabled": true,
+      "ua_tokens": [
+        "SemrushBot"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "dotbot",
+      "name": "DotBot",
+      "enabled": true,
+      "ua_tokens": [
+        "DotBot"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "bytespider",
+      "name": "Bytespider",
+      "enabled": true,
+      "ua_tokens": [
+        "Bytespider"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "petalbot",
+      "name": "PetalBot",
+      "enabled": true,
+      "ua_tokens": [
+        "PetalBot"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "yandexbot",
+      "name": "YandexBot",
+      "enabled": true,
+      "ua_tokens": [
+        "YandexBot"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "baiduspider",
+      "name": "Baiduspider",
+      "enabled": true,
+      "ua_tokens": [
+        "Baiduspider"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "gptbot",
+      "name": "GPTBot",
+      "enabled": true,
+      "ua_tokens": [
+        "GPTBot"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "oai-searchbot",
+      "name": "OAI-SearchBot",
+      "enabled": true,
+      "ua_tokens": [
+        "OAI-SearchBot"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "chatgpt-user",
+      "name": "ChatGPT-User",
+      "enabled": true,
+      "ua_tokens": [
+        "ChatGPT-User"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "claudebot",
+      "name": "ClaudeBot",
+      "enabled": true,
+      "ua_tokens": [
+        "ClaudeBot"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "claude-searchbot",
+      "name": "Claude-SearchBot",
+      "enabled": true,
+      "ua_tokens": [
+        "Claude-SearchBot"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "claude-user",
+      "name": "Claude-User",
+      "enabled": true,
+      "ua_tokens": [
+        "Claude-User"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "ccbot",
+      "name": "CCBot",
+      "enabled": true,
+      "ua_tokens": [
+        "CCBot"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "amazonbot",
+      "name": "Amazonbot",
+      "enabled": true,
+      "ua_tokens": [
+        "Amazonbot"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "applebot",
+      "name": "Applebot",
+      "enabled": true,
+      "ua_tokens": [
+        "Applebot"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "duckduckbot",
+      "name": "DuckDuckBot",
+      "enabled": true,
+      "ua_tokens": [
+        "DuckDuckBot"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "facebookexternalhit",
+      "name": "facebookexternalhit",
+      "enabled": true,
+      "ua_tokens": [
+        "facebookexternalhit"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "meta-externalagent",
+      "name": "meta-externalagent",
+      "enabled": true,
+      "ua_tokens": [
+        "meta-externalagent"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "twitterbot",
+      "name": "Twitterbot",
+      "enabled": true,
+      "ua_tokens": [
+        "Twitterbot"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "linkedinbot",
+      "name": "LinkedInBot",
+      "enabled": true,
+      "ua_tokens": [
+        "LinkedInBot"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "tiktokspider",
+      "name": "TikTokSpider",
+      "enabled": true,
+      "ua_tokens": [
+        "TikTokSpider"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "pinterestbot",
+      "name": "Pinterestbot",
+      "enabled": true,
+      "ua_tokens": [
+        "Pinterestbot"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "slackbot",
+      "name": "Slackbot",
+      "enabled": true,
+      "ua_tokens": [
+        "Slackbot"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "discordbot",
+      "name": "Discordbot",
+      "enabled": true,
+      "ua_tokens": [
+        "Discordbot"
+      ],
+      "category": "爬虫 UA 特征"
+    },
+    {
+      "id": "censysinspect",
+      "name": "CensysInspect",
+      "enabled": true,
+      "ua_tokens": [
+        "CensysInspect"
+      ],
+      "category": "扫描器 UA 特征"
+    },
+    {
+      "id": "infrawatch",
+      "name": "Infrawatch",
+      "enabled": true,
+      "ua_tokens": [
+        "Infrawatch"
+      ],
+      "category": "扫描器 UA 特征"
+    },
+    {
+      "id": "flowiq",
+      "name": "FlowIQ",
+      "enabled": true,
+      "ua_tokens": [
+        "FlowIQ"
+      ],
+      "category": "扫描器 UA 特征"
+    },
+    {
+      "id": "palo-alto-networks",
+      "name": "Palo Alto Networks",
+      "enabled": true,
+      "ua_tokens": [
+        "Palo Alto Networks"
+      ],
+      "category": "扫描器 UA 特征"
+    },
+    {
+      "id": "visionheight-com-scan",
+      "name": "visionheight.com/scan",
+      "enabled": true,
+      "ua_tokens": [
+        "visionheight.com/scan"
+      ],
+      "category": "扫描器 UA 特征"
+    },
+    {
+      "id": "geedoshopproductfinder",
+      "name": "GeedoShopProductFinder",
+      "enabled": true,
+      "ua_tokens": [
+        "GeedoShopProductFinder"
+      ],
+      "category": "搜索引擎",
+      "source": "https://geedo.com/product-finder/"
+    },
+    {
+      "id": "reflectionbot",
+      "name": "Reflectionbot",
+      "enabled": true,
+      "ua_tokens": [
+        "Reflectionbot"
+      ],
+      "category": "AI 抓取",
+      "source": "https://reflection.ai/legal/reflectionbot"
+    },
+    {
+      "id": "exasearchbot",
+      "name": "ExaSearchBot",
+      "enabled": true,
+      "ua_tokens": [
+        "ExaSearchBot"
+      ],
+      "category": "AI 搜索",
+      "source": "https://crawler.exa.ai/"
+    },
+    {
+      "id": "bravebot",
+      "name": "Bravebot",
+      "enabled": true,
+      "ua_tokens": [
+        "Bravebot"
+      ],
+      "category": "搜索引擎",
+      "source": "https://search.brave.com/help/brave-search-crawler"
+    },
+    {
+      "id": "amzn-searchbot",
+      "name": "Amzn-SearchBot",
+      "enabled": true,
+      "ua_tokens": [
+        "Amzn-SearchBot"
+      ],
+      "category": "AI 搜索",
+      "source": "https://developer.amazon.com/docs/amazonbot/amazonbot"
+    },
+    {
+      "id": "amzn-user",
+      "name": "Amzn-User",
+      "enabled": true,
+      "ua_tokens": [
+        "Amzn-User"
+      ],
+      "category": "用户触发抓取",
+      "source": "https://developer.amazon.com/docs/amazonbot/amazonbot"
+    },
+    {
+      "id": "perplexitybot",
+      "name": "PerplexityBot",
+      "enabled": true,
+      "ua_tokens": [
+        "PerplexityBot"
+      ],
+      "category": "AI 搜索",
+      "source": "https://docs.perplexity.ai/docs/resources/perplexity-crawlers"
+    },
+    {
+      "id": "perplexity-user",
+      "name": "Perplexity-User",
+      "enabled": true,
+      "ua_tokens": [
+        "Perplexity-User"
+      ],
+      "category": "用户触发抓取",
+      "source": "https://docs.perplexity.ai/docs/resources/perplexity-crawlers"
+    },
+    {
+      "id": "duckassistbot",
+      "name": "DuckAssistBot",
+      "enabled": true,
+      "ua_tokens": [
+        "DuckAssistBot"
+      ],
+      "category": "用户触发抓取",
+      "source": "https://developers.cloudflare.com/ai-crawl-control/reference/bots/"
+    },
+    {
+      "id": "mistralai-user",
+      "name": "MistralAI-User",
+      "enabled": true,
+      "ua_tokens": [
+        "MistralAI-User"
+      ],
+      "category": "用户触发抓取",
+      "source": "https://developers.cloudflare.com/ai-crawl-control/reference/bots/"
+    },
+    {
+      "id": "meta-externalfetcher",
+      "name": "meta-externalfetcher",
+      "enabled": true,
+      "ua_tokens": [
+        "meta-externalfetcher"
+      ],
+      "category": "用户触发抓取",
+      "source": "https://developers.cloudflare.com/ai-crawl-control/reference/bots/"
+    },
+    {
+      "id": "facebookbot",
+      "name": "FacebookBot",
+      "enabled": true,
+      "ua_tokens": [
+        "FacebookBot"
+      ],
+      "category": "AI 抓取",
+      "source": "https://developers.cloudflare.com/ai-crawl-control/reference/bots/"
+    },
+    {
+      "id": "sogou-spider",
+      "name": "Sogou Spider",
+      "enabled": true,
+      "ua_tokens": [
+        "Sogou web spider",
+        "Sogou inst spider",
+        "Sogou Spider",
+        "Sogouspider"
+      ],
+      "category": "搜索引擎",
+      "source": "https://help.sogou.com/spider.html"
+    },
+    {
+      "id": "adidxbot",
+      "name": "AdIdxBot",
+      "enabled": true,
+      "ua_tokens": [
+        "AdIdxBot"
+      ],
+      "category": "广告抓取",
+      "source": "https://www.bing.com/webmasters/help/help/which-crawlers-does-bing-use-8c184ec0"
+    },
+    {
+      "id": "microsoftpreview",
+      "name": "MicrosoftPreview",
+      "enabled": true,
+      "ua_tokens": [
+        "MicrosoftPreview"
+      ],
+      "category": "链接预览",
+      "source": "https://www.bing.com/webmasters/help/help/which-crawlers-does-bing-use-8c184ec0"
+    },
+    {
+      "id": "bingvideopreview",
+      "name": "BingVideoPreview",
+      "enabled": true,
+      "ua_tokens": [
+        "BingVideoPreview"
+      ],
+      "category": "链接预览",
+      "source": "https://www.bing.com/webmasters/help/help/which-crawlers-does-bing-use-8c184ec0"
+    },
+    {
+      "id": "yandeximages",
+      "name": "YandexImages",
+      "enabled": true,
+      "ua_tokens": [
+        "YandexImages"
+      ],
+      "category": "搜索引擎",
+      "source": "https://www.yandex.com/support/webmaster/en/robot-workings/check-yandex-robots"
+    },
+    {
+      "id": "yandexvideo",
+      "name": "YandexVideo",
+      "enabled": true,
+      "ua_tokens": [
+        "YandexVideo"
+      ],
+      "category": "搜索引擎",
+      "source": "https://www.yandex.com/support/webmaster/en/robot-workings/check-yandex-robots"
+    },
+    {
+      "id": "yandexaccessibilitybot",
+      "name": "YandexAccessibilityBot",
+      "enabled": true,
+      "ua_tokens": [
+        "YandexAccessibilityBot"
+      ],
+      "category": "网页可访问性检查",
+      "source": "https://www.yandex.com/support/webmaster/en/robot-workings/check-yandex-robots"
+    },
+    {
+      "id": "yandexadditionalbot",
+      "name": "YandexAdditionalBot",
+      "enabled": true,
+      "ua_tokens": [
+        "YandexAdditionalBot"
+      ],
+      "category": "搜索引擎",
+      "source": "https://www.yandex.com/support/webmaster/en/robot-workings/check-yandex-robots"
+    },
+    {
+      "id": "360spider",
+      "name": "360Spider",
+      "enabled": true,
+      "ua_tokens": [
+        "360Spider"
+      ],
+      "category": "搜索引擎",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "coccocbot",
+      "name": "CocCocBot",
+      "enabled": true,
+      "ua_tokens": [
+        "coccocbot",
+        "coccocbot-web",
+        "coccocbot-image"
+      ],
+      "category": "搜索引擎",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "qwantbot",
+      "name": "Qwantbot",
+      "enabled": true,
+      "ua_tokens": [
+        "Qwantbot"
+      ],
+      "category": "搜索引擎",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "seznambot",
+      "name": "SeznamBot",
+      "enabled": true,
+      "ua_tokens": [
+        "SeznamBot"
+      ],
+      "category": "搜索引擎",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "wfcensusbot",
+      "name": "wfcensusBot",
+      "enabled": true,
+      "ua_tokens": [
+        "wfcensusBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "backlinksextendedbot",
+      "name": "BacklinksExtendedBot",
+      "enabled": true,
+      "ua_tokens": [
+        "BacklinksExtendedBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "keenablebot",
+      "name": "KeenableBot",
+      "enabled": true,
+      "ua_tokens": [
+        "KeenableBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "riverbot",
+      "name": "RiverBot",
+      "enabled": true,
+      "ua_tokens": [
+        "RiverBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "netapi",
+      "name": "NetAPI",
+      "enabled": true,
+      "ua_tokens": [
+        "NetAPI"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "pagehubbot",
+      "name": "PageHubBot",
+      "enabled": true,
+      "ua_tokens": [
+        "PageHubBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "halobot",
+      "name": "HaloBot",
+      "enabled": true,
+      "ua_tokens": [
+        "HaloBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "webxtrendbot",
+      "name": "webXtrendBot",
+      "enabled": true,
+      "ua_tokens": [
+        "webXtrendBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "charmbot",
+      "name": "CharmBot",
+      "enabled": true,
+      "ua_tokens": [
+        "CharmBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "apcosysbot",
+      "name": "ApcosysBot",
+      "enabled": true,
+      "ua_tokens": [
+        "ApcosysBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "kaupr",
+      "name": "Kaupr",
+      "enabled": true,
+      "ua_tokens": [
+        "Kaupr"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "qlyzebot",
+      "name": "QlyzeBot",
+      "enabled": true,
+      "ua_tokens": [
+        "QlyzeBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "meta-webindexer",
+      "name": "meta-webindexer",
+      "enabled": true,
+      "ua_tokens": [
+        "meta-webindexer"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "pipericbot",
+      "name": "PipericBot",
+      "enabled": true,
+      "ua_tokens": [
+        "PipericBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "recordedfuture-global-inventory-crawler",
+      "name": "RecordedFuture Global Inventory Crawler",
+      "enabled": true,
+      "ua_tokens": [
+        "RecordedFuture Global Inventory Crawler"
+      ],
+      "category": "扫描器 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "ousanbot",
+      "name": "OusanBot",
+      "enabled": true,
+      "ua_tokens": [
+        "OusanBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "shapbot",
+      "name": "ShapBot",
+      "enabled": true,
+      "ua_tokens": [
+        "ShapBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "azureai-searchbot",
+      "name": "AzureAI-SearchBot",
+      "enabled": true,
+      "ua_tokens": [
+        "AzureAI-SearchBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "xai-searchbot",
+      "name": "xAI-SearchBot",
+      "enabled": true,
+      "ua_tokens": [
+        "xAI-SearchBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "anticlonebot",
+      "name": "AntiCloneBot",
+      "enabled": true,
+      "ua_tokens": [
+        "AntiCloneBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "crolbot",
+      "name": "CrolBot",
+      "enabled": true,
+      "ua_tokens": [
+        "CrolBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "webtunerbot",
+      "name": "WebTunerBot",
+      "enabled": true,
+      "ua_tokens": [
+        "WebTunerBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "pandalytics",
+      "name": "Pandalytics",
+      "enabled": true,
+      "ua_tokens": [
+        "Pandalytics"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "deepseekbot",
+      "name": "DeepSeekBot",
+      "enabled": true,
+      "ua_tokens": [
+        "DeepSeekBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "youbot",
+      "name": "YouBot",
+      "enabled": true,
+      "ua_tokens": [
+        "YouBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "fontscanbot",
+      "name": "FontScanBot",
+      "enabled": true,
+      "ua_tokens": [
+        "FontScanBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "webatlabot",
+      "name": "webatlabot",
+      "enabled": true,
+      "ua_tokens": [
+        "webatlabot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "keywordresearchbot",
+      "name": "KeywordResearchBot",
+      "enabled": true,
+      "ua_tokens": [
+        "KeywordResearchBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "domains-distillery",
+      "name": "domains-distillery",
+      "enabled": true,
+      "ua_tokens": [
+        "domains-distillery"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "nuffstoresshoppingbot",
+      "name": "NuffstoresShoppingBot",
+      "enabled": true,
+      "ua_tokens": [
+        "NuffstoresShoppingBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "elevenlabscrawler",
+      "name": "ElevenlabsCrawler",
+      "enabled": true,
+      "ua_tokens": [
+        "ElevenlabsCrawler"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "barkrowler",
+      "name": "Barkrowler",
+      "enabled": true,
+      "ua_tokens": [
+        "Barkrowler"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "seojuice-searchbot",
+      "name": "SEOJuice-SearchBot",
+      "enabled": true,
+      "ua_tokens": [
+        "SEOJuice-SearchBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "awariobot",
+      "name": "AwarioBot",
+      "enabled": true,
+      "ua_tokens": [
+        "AwarioBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "sofyabot",
+      "name": "SofyaBot",
+      "enabled": true,
+      "ua_tokens": [
+        "SofyaBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "momentleadsbot",
+      "name": "MomentLeadsBot",
+      "enabled": true,
+      "ua_tokens": [
+        "MomentLeadsBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "techleadsbot",
+      "name": "TechLeadsBot",
+      "enabled": true,
+      "ua_tokens": [
+        "TechLeadsBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "wp-safe-scanner",
+      "name": "WP-Safe-Scanner",
+      "enabled": true,
+      "ua_tokens": [
+        "WP-Safe-Scanner"
+      ],
+      "category": "扫描器 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "aicrawler-store",
+      "name": "AICrawler.store",
+      "enabled": true,
+      "ua_tokens": [
+        "AICrawler.store"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "exauser",
+      "name": "ExaUser",
+      "enabled": true,
+      "ua_tokens": [
+        "ExaUser"
+      ],
+      "category": "用户触发抓取",
+      "source": "https://crawler.exa.ai/"
+    },
+    {
+      "id": "exasearchbot-images",
+      "name": "ExaSearchBot-Images",
+      "enabled": true,
+      "ua_tokens": [
+        "ExaSearchBot-Images"
+      ],
+      "category": "图片搜索",
+      "source": "https://crawler.exa.ai/"
+    },
+    {
+      "id": "kimibot",
+      "name": "KimiBot",
+      "enabled": true,
+      "ua_tokens": [
+        "KimiBot"
+      ],
+      "category": "AI 抓取",
+      "source": "https://www.kimi.ai/policies/kimi-crawlers"
+    },
+    {
+      "id": "kimi-user",
+      "name": "Kimi-User",
+      "enabled": true,
+      "ua_tokens": [
+        "Kimi-User"
+      ],
+      "category": "用户触发抓取",
+      "source": "https://www.kimi.ai/policies/kimi-crawlers"
+    },
+    {
+      "id": "kimi-searchbot",
+      "name": "Kimi-SearchBot",
+      "enabled": true,
+      "ua_tokens": [
+        "Kimi-SearchBot"
+      ],
+      "category": "AI 搜索",
+      "source": "https://www.kimi.ai/policies/kimi-crawlers"
+    },
+    {
+      "id": "hubspot-crawler",
+      "name": "HubSpot Crawler",
+      "enabled": true,
+      "ua_tokens": [
+        "HubSpot Crawler"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "https://knowledge.hubspot.com/customer-agent/troubleshoot-customer-agent-content-source-errors"
+    },
+    {
+      "id": "cutestat",
+      "name": "CuteStat",
+      "enabled": true,
+      "ua_tokens": [
+        "CuteStat"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "thenetworkbot",
+      "name": "TheNetworkBot",
+      "enabled": true,
+      "ua_tokens": [
+        "TheNetworkBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "checkmarknetwork",
+      "name": "CheckMarkNetwork",
+      "enabled": true,
+      "ua_tokens": [
+        "CheckMarkNetwork"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "fresh-domain-watch",
+      "name": "fresh-domain-watch",
+      "enabled": true,
+      "ua_tokens": [
+        "fresh-domain-watch"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "domainarrivalsbot",
+      "name": "DomainArrivalsBot",
+      "enabled": true,
+      "ua_tokens": [
+        "DomainArrivalsBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "veskonbot",
+      "name": "VeskonBot",
+      "enabled": true,
+      "ua_tokens": [
+        "VeskonBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "nmmapper-reconbot",
+      "name": "NMMapper-ReconBot",
+      "enabled": true,
+      "ua_tokens": [
+        "NMMapper-ReconBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "webmcpindexbot",
+      "name": "WebMCPIndexBot",
+      "enabled": true,
+      "ua_tokens": [
+        "WebMCPIndexBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "pocbit-cms-scanner",
+      "name": "Pocbit-CMS-Scanner",
+      "enabled": true,
+      "ua_tokens": [
+        "Pocbit-CMS-Scanner"
+      ],
+      "category": "扫描器 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "giantcrawler",
+      "name": "GiantCrawler",
+      "enabled": true,
+      "ua_tokens": [
+        "GiantCrawler"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "keys-so-bot",
+      "name": "keys-so-bot",
+      "enabled": true,
+      "ua_tokens": [
+        "keys-so-bot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "grokbot",
+      "name": "GrokBot",
+      "enabled": true,
+      "ua_tokens": [
+        "GrokBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "findgbot",
+      "name": "FindgBot",
+      "enabled": true,
+      "ua_tokens": [
+        "FindgBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    },
+    {
+      "id": "fowlguardbot",
+      "name": "FowlguardBot",
+      "enabled": true,
+      "ua_tokens": [
+        "FowlguardBot"
+      ],
+      "category": "爬虫 UA 特征",
+      "source": "2026-11-22 全队日报留存 UA 样本"
+    }
+  ]
+}

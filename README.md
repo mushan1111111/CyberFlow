@@ -161,6 +161,24 @@ C4PartyPay 首次同步默认从任务当天北京时间零点开始，需要补
 
 平台订单号在特殊通道记录中唯一，重复上传会跳过；导入时使用现有多账号合并配置匹配主账号与组别。缺少建站人的行会跳过并提示，其余关键字段错误会使整次导入失败，避免部分入账。新功能首次运行需应用 `script/migrations/20261102_add_special_channel_orders.sql`（Docker Compose 的 `db-migrate` 会自动执行）；后端初始化脚本也包含新表。
 
+## LogPilot 加购与结算分析
+
+将 `LOGPILOT_INBOX_DIR` 指向 LogPilot 中心端下载日报的 `inbox` 目录。Compose 会将该目录只读挂载到消费者。在「数据看板 → 加购与结算分析」选择日报日期，再点「读取日报并分析」。日期采用日报内的时区，结果保存站点聚合量、按日汇总及 UA 家族请求量。
+
+Windows 上也可以从项目根目录直接分析下载目录并将结果写入本机 CyberFlow 数据库：
+
+```powershell
+python crawler-consumer/import_logpilot_behavior.py --inbox 'C:/path/to/logpilot-center/inbox' --start 2026-11-26 --env-file .env.docker
+```
+
+跨日分析可添加 `--end`。同日期的各服务器日报各读取一次，缺失日期或无法解压的文件会提示错误。看板的加购和结算指标按请求计数：加购率为「加购请求 ÷ 日志请求量」，加购后结算率为「结算页访问 ÷ 加购请求」，不等同于访客转化率。站点明细可按来源服务器拆分或按域名合并同名站点，支持点击列标题排序、按域名筛选并导出 CSV；选择多天时额外展示按日趋势。旧报告没有按日数据，重新读取日报后才会出现趋势。
+
+站点明细同时从站点库关联归属（负责人，缺省用建站账号）、组别、主题和最新 Google 收录状态（未采集 / 未收录 / 已收录数量）。归属匹配 `site_info`，退役站点回退 `retired_site_info`，收录取 `site_indexing_history` 的最新快照；域名按小写并去掉 `www.` 后匹配。关联在读取报告时完成，因此收录变化会直接反映在历史报告上，导出 CSV 也包含这些列。
+
+漏斗新增「下单完成」：取日报 `funnel_by_ua`（旧日报取 `funnel`）中的 `order_received_hits`，即完成页访问次数，并计算「结算→完成率＝下单完成 ÷ 结算页访问」。读取报告时还会按报表日期范围从 `orders` 表统计每个域名的实际订单数（`create_time` + `product_host`，不随来源服务器拆分），在站点明细中与日志完成数并排展示「完成-订单差」；有订单但日报没有日志记录的站点会补入明细并标注「日志无记录」，便于核对日报覆盖。历史报告需要重新读取日报后才有下单完成数；实际订单数在读取报告时实时计算。筛选栏支持站点域名、归属、主题、收录状态、完成比对、来源服务器和统计方式。
+
+「UA 规则」按钮（需要 `dashboard:behavior:config` 权限）可以追加手动规则：填写名称和字面特征，大小写不敏感，每行一个或用逗号分隔，每条最多 32 个特征，并选择类型「爬虫」（计入非 Google 爬虫）或「自动化工具」（计入 tools）。规则保存到 `crawler_runtime_config` 的 `uaRules / entries`，与内置 `non-google-crawlers.json` 合并，只影响下一次读取日报；历史报告保留当时启用的规则数量与摘要。命令行导入读取同一份配置。首次运行需应用 `script/migrations/20261128_add_site_behavior_rule_config.sql`，Compose 的 `db-migrate` 会自动执行。
+
 ## 配置
 
 以 [`.env.docker.example`](.env.docker.example) 为 Docker 配置模板。该文件列出了可覆盖的环境变量；不要将填有真实凭据的 `.env` 提交到仓库。

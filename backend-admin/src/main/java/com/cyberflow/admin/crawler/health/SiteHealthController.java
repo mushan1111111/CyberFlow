@@ -5,6 +5,7 @@ import com.cyberflow.admin.crawler.config.service.CrawlerConfigService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -59,4 +60,10 @@ public class SiteHealthController {
     @PostMapping("/trigger")
     @PreAuthorize("hasRole('ADMIN')")
     public Result<?> trigger() { return Result.ok(service.trigger()); }
+
+    @GetMapping("/tasks/{taskId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Result<?> taskStatus(@PathVariable String taskId) {
+        return Result.ok(service.taskStatus(taskId));
+    }
 }

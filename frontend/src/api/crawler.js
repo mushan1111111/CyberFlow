@@ -80,12 +80,31 @@ export function triggerSiteHealth() {
   return request.post('/admin/crawler/site-health/trigger')
 }
 
+export function getSiteHealthTask(taskId) {
+  return request.get(`/admin/crawler/site-health/tasks/${encodeURIComponent(taskId)}`)
+}
+
 export function getSiteHealthConfig() {
   return request.get('/admin/crawler/site-health/config')
 }
 
 export function updateSiteHealthConfig(data) {
   return request.put('/admin/crawler/site-health/config', data)
+}
+
+const siteQualityPath = '/admin/crawler/site-health/quality'
+export function getSiteQuality(params) { return request.get(siteQualityPath, { params }) }
+export function getSiteQualityDetail(siteId) { return request.get(`${siteQualityPath}/${encodeURIComponent(siteId)}`) }
+export function getSiteQualityConfig() { return request.get(`${siteQualityPath}/config`) }
+export function updateSiteQualityConfig(data) { return request.put(`${siteQualityPath}/config`, data) }
+export function exportSiteQuality(format, params) {
+  return request.get(`${siteQualityPath}/export`, { params: { ...params, format }, responseType: 'blob', timeout: 120000 })
+}
+export function confirmSiteQuality(siteId, rule, data) {
+  return request.put(`${siteQualityPath}/${encodeURIComponent(siteId)}/confirmations/${encodeURIComponent(rule)}`, data)
+}
+export function revokeSiteQuality(siteId, rule) {
+  return request.delete(`${siteQualityPath}/${encodeURIComponent(siteId)}/confirmations/${encodeURIComponent(rule)}`)
 }
 
 /**

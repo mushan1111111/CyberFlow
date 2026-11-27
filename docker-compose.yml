@@ -94,6 +94,12 @@ services:
       PAYMENT_API_ACCOUNT: ${PAYMENT_API_ACCOUNT:-}
       PAYMENT_API_PASSWORD: ${PAYMENT_API_PASSWORD:-}
       VERIFY_SSL: ${VERIFY_SSL:-true}
+      LOGPILOT_INBOX: /logpilot/inbox
+    volumes:
+      - type: bind
+        source: ${LOGPILOT_INBOX_DIR:-./.data/logpilot-inbox}
+        target: /logpilot/inbox
+        read_only: true
     depends_on:
       db-migrate:
         condition: service_completed_successfully

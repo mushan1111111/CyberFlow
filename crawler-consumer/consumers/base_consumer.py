@@ -17,6 +17,7 @@ from config import (
     EXCHANGE_TASKS,
     QUEUE_ORDER_CRAWL,
     QUEUE_SITE_CRAWL,
+    QUEUE_SITE_BEHAVIOR,
     QUEUE_TASK_RESULT,
 )
 
@@ -25,6 +26,7 @@ QUEUE_TASK_DEAD = "task.dead"
 RK_DEAD = "crawler.task.dead"
 QUEUE_BINDINGS = {
     QUEUE_SITE_CRAWL: "crawler.task.site",
+    QUEUE_SITE_BEHAVIOR: "crawler.task.site-behavior.logpilot",
     QUEUE_ORDER_CRAWL: "crawler.task.order",
     QUEUE_TASK_RESULT: "crawler.task.result",
 }

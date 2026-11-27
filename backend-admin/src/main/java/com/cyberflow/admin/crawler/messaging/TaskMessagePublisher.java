@@ -45,6 +45,17 @@ public class TaskMessagePublisher {
         return UUID.randomUUID().toString();
     }
 
+    public void publishSiteBehavior(String taskId) {
+        Map<String, Object> message = Map.of(
+            "task_id", taskId,
+            "type", "site_behavior",
+            "trigger", "manual",
+            "timestamp", Instant.now().toString(),
+            "payload", Map.of()
+        );
+        rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE_TASKS, RabbitMQConfig.RK_SITE_BEHAVIOR, message);
+    }
+
     /**
      * 发布站点爬取任务消息。
      *

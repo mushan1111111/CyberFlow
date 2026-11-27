@@ -37,6 +37,7 @@ PAYMENT_API_ACCOUNT = os.getenv("PAYMENT_API_ACCOUNT", "")
 PAYMENT_API_PASSWORD = os.getenv("PAYMENT_API_PASSWORD", "")
 
 VERIFY_SSL = os.getenv("VERIFY_SSL", "true").lower() == "true"
+LOGPILOT_INBOX = os.getenv("LOGPILOT_INBOX", "../.data/logpilot-inbox")
 
 # ========== Scrapy 项目路径（Docker 部署时可覆盖） ==========
 
@@ -44,4 +45,5 @@ VERIFY_SSL = os.getenv("VERIFY_SSL", "true").lower() == "true"
 EXCHANGE_TASKS = "crawler.tasks"
 QUEUE_SITE_CRAWL = "site.crawl"
 QUEUE_ORDER_CRAWL = "order.crawl"
+QUEUE_SITE_BEHAVIOR = "site.behavior.logpilot"
 QUEUE_TASK_RESULT = "task.result"

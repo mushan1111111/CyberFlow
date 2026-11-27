@@ -31,6 +31,7 @@ const routes = [
       { path: 'dashboard/sites', name: 'DashboardSites', component: () => import('@/views/dashboard/SiteList.vue'), meta: { title: '站点与收录', section: '数据看板', description: '统一查看站点信息、收录状态与归属汇总', perm: 'dashboard:site:view' } },
       { path: 'dashboard/orders', name: 'DashboardOrders', component: () => import('@/views/dashboard/OrderList.vue'), meta: { title: '订单列表', section: '数据看板', description: '筛选并追踪多站点订单数据', perm: 'dashboard:order:view' } },
       { path: 'dashboard/site-order-ranking', name: 'SiteOrderRanking', component: () => import('@/views/dashboard/SiteOrderRanking.vue'), meta: { title: '站点订单排行', section: '数据看板', description: '按站点比较订单数量、成交金额与收录表现', perm: 'dashboard:order:view' } },
+      { path: 'dashboard/site-behavior', name: 'SiteBehavior', component: () => import('@/views/dashboard/SiteBehavior.vue'), meta: { title: '加购与结算分析', section: '数据看板', perm: 'dashboard:behavior:view' } },
       { path: 'dashboard/site-health', name: 'SiteHealth', component: () => import('@/views/crawler/SiteHealth.vue'), meta: { title: '站点健康检查', section: '数据看板', description: '查看站点可用性、检查结果与异常原因', perm: 'crawler:health:view' } },
       { path: 'dashboard/indexing', redirect: '/dashboard/sites' },
       { path: 'indexing/sites', redirect: '/dashboard/sites' },
