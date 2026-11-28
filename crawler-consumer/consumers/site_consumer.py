@@ -275,6 +275,8 @@ class SiteConsumer(BaseConsumer):
         async with self.repo.pool.acquire() as conn:
             async with conn.cursor() as cur:
                 for domain, r in normalized.items():
+                    pc = _clean_category(r.get("product_category"))
+                    cats = _clean_cat_names(r.get("cat_names"))
                     await cur.execute(
                         """INSERT INTO site_info (username, builder_username, site_domain, server_name, server_ip, admin_name, user_group,
                            theme_name, product_category, cat_names, site_tag, last_submitted_at, domain_applied_at, created_at)
@@ -296,8 +298,8 @@ class SiteConsumer(BaseConsumer):
                              created_at=COALESCE(VALUES(created_at), created_at)""",
                         (r.get("username"), r.get("builder_username"), domain, r.get("server_name"),
                          r.get("server_ip"), r.get("admin_name"),
-                         r.get("user_group"), r.get("theme_name"), r.get("product_category"),
-                         _json_array(r.get("cat_names")), r.get("site_tag", 0),
+                         r.get("user_group"), r.get("theme_name"), pc,
+                         cats, r.get("site_tag", 0),
                          r.get("last_submitted_at"), r.get("domain_applied_at"), r.get("created_at")),
                     )
                 await cur.executemany(
@@ -597,6 +599,8 @@ class SiteConsumer(BaseConsumer):
             async with conn.cursor() as cur:
                 await self._prepare_active_domain_table(cur, normalized.keys())
                 for domain, r in normalized.items():
+                    pc = _clean_category(r.get("product_category"))
+                    cats = _clean_cat_names(r.get("cat_names"))
                     await cur.execute(
                         """INSERT INTO site_info (username, builder_username, site_domain, server_name, server_ip, admin_name, user_group,
                            theme_name, product_category, cat_names, site_tag, last_submitted_at, domain_applied_at, created_at)
@@ -620,8 +624,8 @@ class SiteConsumer(BaseConsumer):
                              created_at=COALESCE(VALUES(created_at), created_at)""",
                         (r["username"], r.get("builder_username"), domain, r.get("server_name"),
                          r.get("server_ip"), r.get("admin_name"),
-                         r.get("user_group"), r.get("theme_name"), r.get("product_category"),
-                         _json_array(r.get("cat_names")), r.get("site_tag", 0),
+                         r.get("user_group"), r.get("theme_name"), pc,
+                         cats, r.get("site_tag", 0),
                          r.get("last_submitted_at"), r.get("domain_applied_at"), r.get("created_at")),
                     )
                 await cur.executemany(
@@ -846,3 +850,44 @@ def _json_array(value) -> str:
     if not isinstance(value, list):
         value = [value]
     return json.dumps(value, ensure_ascii=False)
+
+
+def _is_unknown_text(text: str) -> bool:
+    """判断是否为『未知』类无效分类（兼容顿号/逗号/空格等乱码形态）。"""
+    if not text:
+        return True
+    compact = (str(text).replace("、", "").replace("，", "")
+               .replace(",", "").replace(" ", "").strip())
+    return compact in {"", "未知"}
+
+
+def _dedun(text: str) -> str:
+    """去掉分类名中的顿号/逗号乱码（如『艺、术、与、娱、乐』→『艺术与娱乐』）。"""
+    return str(text).replace("、", "").replace("，", "").replace(",", "").strip()
+
+
+def _clean_category(value):
+    """远端分类归一化：去顿号/逗号乱码；『未知』归 None 使 upsert 保留本地已有分类。"""
+    if value is None:
+        return None
+    text = _dedun(value)
+    if _is_unknown_text(text):
+        return None
+    return text
+
+
+def _clean_cat_names(value):
+    """远端 cat_names 归一化：去顿号乱码；空数组或『未知』分类归空，避免覆盖本地已分类结果。"""
+    cats = _json_array(value)
+    try:
+        items = json.loads(cats)
+    except Exception:
+        return cats
+    if not isinstance(items, list):
+        items = [items]
+    cleaned = []
+    for item in items:
+        if _is_unknown_text(item):
+            continue
+        cleaned.append(_dedun(item))
+    return json.dumps(cleaned, ensure_ascii=False)

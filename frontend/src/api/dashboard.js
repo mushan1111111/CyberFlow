@@ -38,6 +38,11 @@ export function getSiteOrderRanking(params) {
   return request.get('/admin/dashboard/site-order-ranking', { params, timeout: 60000 })
 }
 
+/** 导出站点订单排行为 XLSX。 */
+export function exportSiteOrderRanking(params) {
+  return request.get('/admin/dashboard/site-order-ranking/export', { params, responseType: 'blob', timeout: 120000 })
+}
+
 /** 获取个人绩效、组长提成和建站月度转化率。 */
 export function getRevenueSummary(params) {
   return request.get('/admin/dashboard/revenue-summary', { params })

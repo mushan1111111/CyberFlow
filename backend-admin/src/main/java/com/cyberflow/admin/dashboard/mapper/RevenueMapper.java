@@ -268,7 +268,7 @@ public interface RevenueMapper {
             "THEN SUBSTRING(TRIM(h.site_domain), 5) ELSE TRIM(h.site_domain) END) " +
             "ORDER BY h.recorded_at DESC, h.id DESC) AS row_num FROM site_indexing_history h), " +
             "latest_index AS (SELECT normalized_domain, index_count, product_count FROM ranked_index WHERE row_num = 1) " +
-            "SELECT s.site_domain, s.admin_name, s.user_group, s.theme_name, " +
+            "SELECT s.site_domain, s.admin_name, s.user_group, s.theme_name, s.product_category, " +
             "DATE_FORMAT(COALESCE(s.domain_applied_at, s.created_at), '%Y-%m-%d') AS add_date, " +
             "COALESCE(l.index_count, 0) AS index_count, COALESCE(l.product_count, 0) AS product_count, " +
             "o.total_orders, o.deduplicated_orders, o.successful_orders, o.total_amount, o.successful_amount " +

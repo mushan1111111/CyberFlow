@@ -50,6 +50,7 @@
       <el-form-item class="filter-actions">
         <el-button native-type="submit" type="primary">查询</el-button>
         <el-button @click="resetFilters">重置</el-button>
+        <el-button :loading="exporting" @click="handleExport">导出 Excel</el-button>
       </el-form-item>
     </el-form>
 
@@ -80,6 +81,7 @@
       </el-table-column>
       <el-table-column prop="add_date" label="建站日期" width="110" sortable="custom" />
       <el-table-column prop="theme_name" label="主题" min-width="110" show-overflow-tooltip />
+      <el-table-column prop="product_category" label="分类" min-width="140" show-overflow-tooltip />
       <el-table-column prop="index_count" label="Google收录" width="110" align="right" sortable="custom" />
       <el-table-column prop="product_count" label="商品数" width="95" align="right" sortable="custom" />
       <el-table-column prop="total_orders" label="总订单" width="95" align="right" sortable="custom" />
@@ -108,7 +110,8 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { getSiteOrderRanking } from '@/api/dashboard'
+import { ElMessage } from 'element-plus'
+import { exportSiteOrderRanking, getSiteOrderRanking } from '@/api/dashboard'
 import { useUserStore } from '@/store/user'
 import { useSiteGroups } from '@/composables/useSiteGroups'
 
@@ -116,6 +119,7 @@ const userStore = useUserStore()
 const { groupOptions, loadSiteGroups } = useSiteGroups()
 const isAdmin = computed(() => (userStore.userInfo?.roles || []).some(role => String(role).toUpperCase() === 'ROLE_ADMIN'))
 const loading = ref(false)
+const exporting = ref(false)
 const tableData = ref([])
 const page = ref(1)
 const size = ref(20)
@@ -212,6 +216,42 @@ function resetFilters() {
   sortDir.value = 'desc'
   page.value = 1
   fetchData()
+}
+
+async function handleExport() {
+  exporting.value = true
+  try {
+    const res = await exportSiteOrderRanking({
+      userGroup: filters.userGroup || undefined,
+      startDate: filters.dateRange?.[0] || undefined,
+      endDate: filters.dateRange?.[1] || undefined,
+      domain: filters.domain.trim() || undefined,
+      adminName: filters.adminName.trim() || undefined,
+      themeName: filters.themeName.trim() || undefined,
+      minOrders: filters.minOrders ?? undefined,
+      minSuccessfulOrders: filters.minSuccessfulOrders ?? undefined,
+      minTotalAmount: filters.minTotalAmount ?? undefined,
+      minSuccessfulAmount: filters.minSuccessfulAmount ?? undefined,
+      minIndexCount: filters.minIndexCount ?? undefined,
+      minProductCount: filters.minProductCount ?? undefined,
+      sortBy: sortBy.value,
+      sortDir: sortDir.value,
+    })
+    const disposition = res.headers?.['content-disposition'] || ''
+    const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
+    const fileName = encodedName ? decodeURIComponent(encodedName) : `站点排行-${new Date().toISOString().slice(0, 10)}.xlsx`
+    const url = URL.createObjectURL(res.data)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = fileName
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    ElMessage.success('导出完成')
+  } finally {
+    exporting.value = false
+  }
 }
 
 onMounted(async () => {

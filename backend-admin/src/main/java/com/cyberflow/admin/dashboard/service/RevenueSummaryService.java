@@ -273,10 +273,9 @@ public class RevenueSummaryService {
                 BigDecimal originalAmount = number(groupTotals.get("original_amount"))
                         .subtract(number(channels.get("paid_amount"))).add(groupSpecialAmount);
                 String leaderName = leaderMap.getOrDefault(group, group + "组组长");
-                BigDecimal leaderPersonalAmount = personalSuccessfulAmount(
-                        leaderName, members, teacherMap);
+                BigDecimal leaderPersonalAmount = personalSuccessfulAmount(leaderName, members);
                 BigDecimal commissionBaseAmount = originalAmount.subtract(leaderPersonalAmount).max(BigDecimal.ZERO);
-                BigDecimal leaderSpecialAmount = personalAmount(leaderName, members, teacherMap, true);
+                BigDecimal leaderSpecialAmount = personalAmount(leaderName, members, true);
                 BigDecimal recoveredBase = policy.recoveredAmount(commissionBaseAmount,
                         groupSpecialAmount.subtract(leaderSpecialAmount).max(BigDecimal.ZERO),
                         decimal(config.get("rateFactor"), "0.42"));
@@ -304,6 +303,13 @@ public class RevenueSummaryService {
                 item.put("valid_ordered_site_count", validOrderedSites);
                 item.put("original_amount", money(originalAmount));
                 item.put("leader_personal_amount", money(leaderPersonalAmount));
+                // Paid amounts synchronized to the leader from their interns
+                // (teacherMap mentor). Still counted in personal commission and,
+                // after this rule change, in the group commission base as well.
+                PersonStats leaderPerson = people.get(leaderName);
+                item.put("synced_amount", money(leaderPerson == null ? BigDecimal.ZERO : leaderPerson.syncedAmount));
+                item.put("special_channel_synced_amount",
+                        money(leaderPerson == null ? BigDecimal.ZERO : leaderPerson.syncedSpecialAmount));
                 item.put("commission_base_amount", money(commissionBaseAmount));
                 item.put("recovered_commission_base_amount", money(recoveredBase));
                 item.put("recovered_successful_amount", money(policy.recoveredAmount(originalAmount, groupSpecialAmount,
@@ -574,34 +580,23 @@ public class RevenueSummaryService {
     }
 
     /**
-     * Uses the same successful-amount definition as personal performance:
-     * the leader's canonical account plus paid amounts synchronized from
-     * accounts matching the leader's mentor suffix.
+     * The leader's own paid amount only. Paid amounts synchronized from the
+     * leader's interns are deliberately NOT deducted here, so interns' revenue
+     * stays in the group commission base: a leader earns group commission on it
+     * in addition to the personal commission the mentor account already receives.
      */
     private static BigDecimal personalSuccessfulAmount(String configuredLeaderName,
-                                                        Collection<AccountStats> accounts,
-                                                        Map<String, String> teacherMap) {
-        return personalAmount(configuredLeaderName, accounts, teacherMap, false);
+                                                        Collection<AccountStats> accounts) {
+        return personalAmount(configuredLeaderName, accounts, false);
     }
 
     private static BigDecimal personalAmount(String configuredLeaderName, Collection<AccountStats> accounts,
-                                             Map<String, String> teacherMap, boolean specialOnly) {
+                                             boolean specialOnly) {
         String leaderName = configuredLeaderName;
-        BigDecimal amount = accounts.stream()
+        return accounts.stream()
                 .filter(account -> leaderName.equals(account.adminName))
                 .map(account -> specialOnly ? account.specialAmount : account.originalAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        for (AccountStats account : accounts) {
-            for (Map.Entry<String, String> rule : teacherMap.entrySet()) {
-                if (!hasSuffix(account.adminName, rule.getValue())) continue;
-                if (leaderName.equals(rule.getKey())) {
-                    amount = amount.add(specialOnly ? account.specialAmount : account.originalAmount);
-                }
-                break;
-            }
-        }
-        return amount;
     }
 
     private BigDecimal commissionBase(BigDecimal usd, Map<String, Object> config) {

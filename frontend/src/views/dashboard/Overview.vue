@@ -326,6 +326,8 @@ const leaderDetails = row => [
   { label: '去重订单', value: formatNumber(row.deduplicated_orders) },
   { label: '有效出单站点', value: formatNumber(row.valid_ordered_site_count) },
   { label: '组长个人业绩', value: formatMoney(row.leader_personal_amount) },
+  { label: '实习生同步', value: formatMoney(row.synced_amount) },
+  { label: '特殊通道实习生同步', value: formatMoney(row.special_channel_synced_amount) },
   { label: '小组提成基数', value: formatMoney(row.commission_base_amount) },
   { label: '回款后提成基数', value: formatMoney(row.recovered_commission_base_amount) },
   { label: '小组提成', value: formatCommission(row.leader_commission_rmb) },

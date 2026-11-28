@@ -16,6 +16,17 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.io.IOException;
+import java.io.OutputStream;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.FillPatternType;
+import org.apache.poi.ss.usermodel.Font;
+import org.apache.poi.ss.usermodel.IndexedColors;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.util.CellRangeAddress;
+import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 
 /**
  * Site level order ranking for a period with advanced filters.
@@ -52,26 +63,8 @@ public class SiteOrderRankingService {
     public Map<String, Object> search(int page, int size, Map<String, Object> filters) {
         int safePage = Math.max(1, page);
         int safeSize = Math.min(Math.max(size, 1), 500);
-        Map<String, Object> query = new LinkedHashMap<>(filters == null ? Map.of() : filters);
-
-        var scope = dataScopeService.current();
-        Map<String, Object> config = configService.getRevenueConfig();
-        Map<String, List<String>> mergeMap = stringListMap(config.get("userMergeMap"));
-        Map<String, String> teacherMap = stringMap(config.get("teacherMap"));
-        if (scope.administrator()) {
-            query.put("ownerName", null);
-            query.put("teacherSuffixes", List.of());
-        } else {
-            query.put("ownerName", scope.ownerName());
-            query.put("teacherSuffixes", teacherSuffixes(List.of(scope.ownerName()), teacherMap, mergeMap));
-        }
-        LocalDate today = LocalDate.now(BUSINESS_ZONE);
-        if (Objects.toString(query.get("startDate"), "").isBlank()) {
-            query.put("startDate", today.withDayOfMonth(1).toString());
-        }
-        if (Objects.toString(query.get("endDate"), "").isBlank()) {
-            query.put("endDate", today.toString());
-        }
+        Map<String, Object> query = buildQuery(filters);
+        Map<String, List<String>> mergeMap = mergeMap();
 
         List<Map<String, Object>> rows = revenueMapper.siteOrderRanking(query, orderBy(query));
         long totalOrders = 0;
@@ -100,6 +93,7 @@ public class SiteOrderRankingService {
             item.put("user_group", Objects.toString(row.get("user_group"), ""));
             item.put("add_date", Objects.toString(row.get("add_date"), ""));
             item.put("theme_name", Objects.toString(row.get("theme_name"), ""));
+            item.put("product_category", Objects.toString(row.get("product_category"), ""));
             item.put("index_count", number(row.get("index_count")).longValue());
             item.put("product_count", number(row.get("product_count")).longValue());
             item.put("total_orders", rowTotal);
@@ -137,6 +131,124 @@ public class SiteOrderRankingService {
         boolean ascending = "asc".equalsIgnoreCase(Objects.toString(filters.get("sortDir"), ""));
         return column + (ascending ? " ASC" : " DESC") + ", s.site_domain";
     }
+
+    /** Builds the shared query map (data scope, teacher suffixes, default dates). */
+    private Map<String, Object> buildQuery(Map<String, Object> filters) {
+        Map<String, Object> query = new LinkedHashMap<>(filters == null ? Map.of() : filters);
+        var scope = dataScopeService.current();
+        Map<String, Object> config = configService.getRevenueConfig();
+        Map<String, List<String>> mergeMap = stringListMap(config.get("userMergeMap"));
+        Map<String, String> teacherMap = stringMap(config.get("teacherMap"));
+        if (scope.administrator()) {
+            query.put("ownerName", null);
+            query.put("teacherSuffixes", List.of());
+        } else {
+            query.put("ownerName", scope.ownerName());
+            query.put("teacherSuffixes", teacherSuffixes(List.of(scope.ownerName()), teacherMap, mergeMap));
+        }
+        LocalDate today = LocalDate.now(BUSINESS_ZONE);
+        if (Objects.toString(query.get("startDate"), "").isBlank()) {
+            query.put("startDate", today.withDayOfMonth(1).toString());
+        }
+        if (Objects.toString(query.get("endDate"), "").isBlank()) {
+            query.put("endDate", today.toString());
+        }
+        return query;
+    }
+
+    private Map<String, List<String>> mergeMap() {
+        return stringListMap(configService.getRevenueConfig().get("userMergeMap"));
+    }
+
+    /** Columns emitted by the ranking workbook, mirroring the list columns. */
+    private static final List<Column> RANKING_COLUMNS = List.of(
+            new Column("站点域名", "site_domain", 28),
+            new Column("负责人", "admin_name", 16),
+            new Column("真实姓名", "real_name", 16),
+            new Column("组别", "user_group", 10),
+            new Column("建站日期", "add_date", 14),
+            new Column("主题", "theme_name", 20),
+            new Column("分类", "product_category", 20),
+            new Column("Google收录", "index_count", 12),
+            new Column("商品数", "product_count", 12),
+            new Column("总订单", "total_orders", 12),
+            new Column("去重订单", "deduplicated_orders", 12),
+            new Column("成功订单", "successful_orders", 12),
+            new Column("总订单金额", "total_amount", 14),
+            new Column("成功金额", "successful_amount", 14)
+    );
+
+    /** Export every matching ranking row (no pagination) as an XLSX workbook. */
+    public void exportExcel(Map<String, Object> filters, OutputStream outputStream) throws IOException {
+        Map<String, Object> query = buildQuery(filters);
+        List<Map<String, Object>> rows = revenueMapper.siteOrderRanking(query, orderBy(query));
+        Map<String, List<String>> mergeMap = mergeMap();
+
+        List<Map<String, Object>> items = new ArrayList<>(rows.size());
+        for (Map<String, Object> row : rows) {
+            String adminName = Objects.toString(row.get("admin_name"), "");
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("site_domain", Objects.toString(row.get("site_domain"), ""));
+            item.put("admin_name", adminName);
+            item.put("real_name", realName(adminName, mergeMap));
+            item.put("user_group", Objects.toString(row.get("user_group"), ""));
+            item.put("add_date", Objects.toString(row.get("add_date"), ""));
+            item.put("theme_name", Objects.toString(row.get("theme_name"), ""));
+            item.put("product_category", Objects.toString(row.get("product_category"), ""));
+            item.put("index_count", number(row.get("index_count")).longValue());
+            item.put("product_count", number(row.get("product_count")).longValue());
+            item.put("total_orders", number(row.get("total_orders")).longValue());
+            item.put("deduplicated_orders", number(row.get("deduplicated_orders")).longValue());
+            item.put("successful_orders", number(row.get("successful_orders")).longValue());
+            item.put("total_amount", money(number(row.get("total_amount"))));
+            item.put("successful_amount", money(number(row.get("successful_amount"))));
+            items.add(item);
+        }
+        writeWorkbook(items, outputStream);
+    }
+
+    private void writeWorkbook(List<Map<String, Object>> items, OutputStream outputStream) throws IOException {
+        SXSSFWorkbook workbook = new SXSSFWorkbook(200);
+        try (workbook) {
+            workbook.setCompressTempFiles(true);
+            CellStyle headerStyle = workbook.createCellStyle();
+            Font font = workbook.createFont();
+            font.setBold(true);
+            headerStyle.setFont(font);
+            headerStyle.setFillForegroundColor(IndexedColors.LIGHT_CORNFLOWER_BLUE.getIndex());
+            headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+
+            Sheet sheet = workbook.createSheet("站点排行");
+            Row header = sheet.createRow(0);
+            for (int i = 0; i < RANKING_COLUMNS.size(); i++) {
+                Cell cell = header.createCell(i);
+                cell.setCellValue(RANKING_COLUMNS.get(i).header);
+                cell.setCellStyle(headerStyle);
+                sheet.setColumnWidth(i, RANKING_COLUMNS.get(i).width * 256);
+            }
+            sheet.createFreezePane(0, 1);
+            int rowIndex = 1;
+            for (Map<String, Object> item : items) {
+                Row row = sheet.createRow(rowIndex++);
+                for (int i = 0; i < RANKING_COLUMNS.size(); i++) {
+                    Object value = item.get(RANKING_COLUMNS.get(i).key);
+                    if (value == null) continue;
+                    Cell cell = row.createCell(i);
+                    if (value instanceof Number number) {
+                        cell.setCellValue(number.doubleValue());
+                    } else {
+                        cell.setCellValue(String.valueOf(value));
+                    }
+                }
+            }
+            sheet.setAutoFilter(new CellRangeAddress(0, Math.max(0, items.size()), 0, RANKING_COLUMNS.size() - 1));
+            workbook.write(outputStream);
+        } finally {
+            workbook.dispose();
+        }
+    }
+
+    private record Column(String header, String key, int width) {}
 
     private static List<String> teacherSuffixes(List<String> owners,
                                                 Map<String, String> teacherMap,

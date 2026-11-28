@@ -381,4 +381,46 @@ public class DashboardController {
         filters.put("sortDir", sortDir);
         return Result.ok(siteOrderRankingService.search(page, size, filters));
     }
+
+    /** Export every matching site-order-ranking row as an XLSX workbook. */
+    @GetMapping(value = "/site-order-ranking/export",
+            produces = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    @PreAuthorize("hasAnyAuthority('dashboard:overview', 'dashboard:site:view', 'dashboard:order:view')")
+    public void exportSiteOrderRanking(
+            @RequestParam(required = false) String userGroup,
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate,
+            @RequestParam(required = false) String domain,
+            @RequestParam(required = false) String adminName,
+            @RequestParam(required = false) String themeName,
+            @RequestParam(required = false) Integer minOrders,
+            @RequestParam(required = false) Integer minSuccessfulOrders,
+            @RequestParam(required = false) Integer minIndexCount,
+            @RequestParam(required = false) Integer minProductCount,
+            @RequestParam(required = false) BigDecimal minTotalAmount,
+            @RequestParam(required = false) BigDecimal minSuccessfulAmount,
+            @RequestParam(required = false) String sortBy,
+            @RequestParam(required = false) String sortDir,
+            HttpServletResponse response) throws IOException {
+        Map<String, Object> filters = new java.util.LinkedHashMap<>();
+        filters.put("userGroup", userGroup);
+        filters.put("startDate", startDate);
+        filters.put("endDate", endDate);
+        filters.put("domain", domain);
+        filters.put("adminName", adminName);
+        filters.put("themeName", themeName);
+        filters.put("minOrders", minOrders);
+        filters.put("minSuccessfulOrders", minSuccessfulOrders);
+        filters.put("minIndexCount", minIndexCount);
+        filters.put("minProductCount", minProductCount);
+        filters.put("minTotalAmount", minTotalAmount);
+        filters.put("minSuccessfulAmount", minSuccessfulAmount);
+        filters.put("sortBy", sortBy);
+        filters.put("sortDir", sortDir);
+        String fileName = "站点排行-" + java.time.LocalDate.now() + ".xlsx";
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setHeader("Content-Disposition", "attachment; filename*=UTF-8''" +
+                URLEncoder.encode(fileName, StandardCharsets.UTF_8).replace("+", "%20"));
+        siteOrderRankingService.exportExcel(filters, response.getOutputStream());
+    }
 }
