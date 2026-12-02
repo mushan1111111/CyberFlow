@@ -1,0 +1,225 @@
+{
+  "capturedAt": "2026-10-27T16:07:21.467Z",
+  "base": "http://localhost:5173",
+  "viewport": {
+    "width": [
+      1440,
+      900,
+      640
+    ],
+    "height": 1000
+  },
+  "account": "admin",
+  "results": [
+    {
+      "page": "categories",
+      "route": "/categories",
+      "width": 1440,
+      "file": "categories-1440.jpg",
+      "size": 91507
+    },
+    {
+      "page": "categories",
+      "route": "/categories",
+      "width": 900,
+      "file": "categories-900.jpg",
+      "size": 69779
+    },
+    {
+      "page": "categories",
+      "route": "/categories",
+      "width": 640,
+      "file": "categories-640.jpg",
+      "size": 46700
+    },
+    {
+      "page": "revenue",
+      "route": "/crawler/revenue-config",
+      "width": 1440,
+      "file": "revenue-1440.jpg",
+      "size": 79164
+    },
+    {
+      "page": "revenue",
+      "route": "/crawler/revenue-config",
+      "width": 900,
+      "file": "revenue-900.jpg",
+      "size": 48447
+    },
+    {
+      "page": "revenue",
+      "route": "/crawler/revenue-config",
+      "width": 640,
+      "file": "revenue-640.jpg",
+      "size": 41388
+    },
+    {
+      "page": "roles",
+      "route": "/system/role",
+      "width": 1440,
+      "file": "roles-1440.jpg",
+      "size": 64767
+    },
+    {
+      "page": "roles",
+      "route": "/system/role",
+      "width": 900,
+      "file": "roles-900.jpg",
+      "size": 42274
+    },
+    {
+      "page": "roles",
+      "route": "/system/role",
+      "width": 640,
+      "file": "roles-640.jpg",
+      "size": 33972
+    },
+    {
+      "page": "menu",
+      "route": "/system/menu",
+      "width": 1440,
+      "file": "menu-1440.jpg",
+      "size": 111072
+    },
+    {
+      "page": "menu",
+      "route": "/system/menu",
+      "width": 900,
+      "file": "menu-900.jpg",
+      "size": 71081
+    },
+    {
+      "page": "menu",
+      "route": "/system/menu",
+      "width": 640,
+      "file": "menu-640.jpg",
+      "size": 64691
+    },
+    {
+      "page": "notification",
+      "route": "/system/notification",
+      "width": 1440,
+      "file": "notification-1440.jpg",
+      "size": 51369
+    },
+    {
+      "page": "notification",
+      "route": "/system/notification",
+      "width": 900,
+      "file": "notification-900.jpg",
+      "size": 33047
+    },
+    {
+      "page": "notification",
+      "route": "/system/notification",
+      "width": 640,
+      "file": "notification-640.jpg",
+      "size": 28793
+    },
+    {
+      "page": "selector",
+      "route": "/crawler/selector-template",
+      "width": 1440,
+      "file": "selector-1440.jpg",
+      "size": 73293
+    },
+    {
+      "page": "selector",
+      "route": "/crawler/selector-template",
+      "width": 900,
+      "file": "selector-900.jpg",
+      "size": 51962
+    },
+    {
+      "page": "selector",
+      "route": "/crawler/selector-template",
+      "width": 640,
+      "file": "selector-640.jpg",
+      "size": 43925
+    },
+    {
+      "page": "site-config",
+      "route": "/crawler/site-config",
+      "width": 1440,
+      "file": "site-config-1440.jpg",
+      "size": 109995
+    },
+    {
+      "page": "site-config",
+      "route": "/crawler/site-config",
+      "width": 900,
+      "file": "site-config-900.jpg",
+      "size": 79671
+    },
+    {
+      "page": "site-config",
+      "route": "/crawler/site-config",
+      "width": 640,
+      "file": "site-config-640.jpg",
+      "size": 63753
+    },
+    {
+      "page": "sync",
+      "route": "/crawler/site",
+      "width": 1440,
+      "file": "sync-1440.jpg",
+      "size": 89588
+    },
+    {
+      "page": "sync",
+      "route": "/crawler/site",
+      "width": 900,
+      "file": "sync-900.jpg",
+      "size": 68627
+    },
+    {
+      "page": "sync",
+      "route": "/crawler/site",
+      "width": 640,
+      "file": "sync-640.jpg",
+      "size": 61860
+    },
+    {
+      "page": "new-site",
+      "route": "/new-site",
+      "width": 1440,
+      "file": "new-site-1440.jpg",
+      "size": 54406
+    },
+    {
+      "page": "new-site",
+      "route": "/new-site",
+      "width": 900,
+      "file": "new-site-900.jpg",
+      "size": 39942
+    },
+    {
+      "page": "new-site",
+      "route": "/new-site",
+      "width": 640,
+      "file": "new-site-640.jpg",
+      "size": 35160
+    },
+    {
+      "page": "operation-log",
+      "route": "/system/log",
+      "width": 1440,
+      "file": "operation-log-1440.jpg",
+      "size": 115068
+    },
+    {
+      "page": "operation-log",
+      "route": "/system/log",
+      "width": 900,
+      "file": "operation-log-900.jpg",
+      "size": 81031
+    },
+    {
+      "page": "operation-log",
+      "route": "/system/log",
+      "width": 640,
+      "file": "operation-log-640.jpg",
+      "size": 58242
+    }
+  ]
+}

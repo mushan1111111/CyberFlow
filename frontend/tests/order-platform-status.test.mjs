@@ -20,6 +20,7 @@ async function setup(overrides = {}, admin = true) {
     vue: { ...vue, onMounted() {} },
     'element-plus': { ElMessage: { success() {} }, ElMessageBox: {} },
     '@/api/dashboard': api,
+    '@/api/crawler': { async getRevenueChannels() { return { data: ['StrangerPay'] } } },
     '@/store/user': { useUserStore: () => ({ userInfo: { roles: admin ? ['ROLE_ADMIN'] : ['ROLE_USER'] } }) },
     '@/utils/orderProducts': { normalizeOrder },
     '@/utils/sitePresentation': { formatSiteCategories() {}, groupTagStyle() {}, siteTagLabel() {}, siteTagType() {} },
@@ -58,13 +59,48 @@ test('platform risk filter is sent to the backend and reset clears it', async ()
   assert.equal(state.filters.riskStatus, '')
 })
 
+test('special shortcut requests deduped valid Visa orders without carrying risk filters', async () => {
+  const { state, calls } = await setup()
+  state.filters.specialChannelOnly = true
+  state.filters.riskStatus = 'RISK'
+  state.filters.isValid = 1
+  state.filters.cardPlatform = 'AMEX'
+  await state.fetchData()
+  assert.equal(calls.lists[0].specialChannelOnly, true)
+  assert.equal(calls.lists[0].isValid, 0)
+  assert.equal(calls.lists[0].cardPlatform, 'VISA')
+  assert.equal(calls.lists[0].riskStatus, undefined)
+  state.resetFilters()
+  assert.equal(state.filters.specialChannelOnly, false)
+})
+
+test('valid filter preserves zero and channel filter is restricted to administrators', async () => {
+  const { state, calls } = await setup()
+  state.filters.isValid = 0
+  state.filters.paymentChannel = 'StrangerPay'
+  state.filters.cardPlatform = 'VISA'
+  await state.fetchData()
+  assert.equal(calls.lists[0].isValid, 0)
+  assert.equal(calls.lists[0].paymentChannel, 'StrangerPay')
+  assert.equal(calls.lists[0].cardPlatform, 'VISA')
+  state.resetFilters()
+  assert.equal(state.filters.isValid, '')
+  assert.equal(state.filters.paymentChannel, '')
+  assert.equal(state.filters.cardPlatform, '')
+  const member = await setup({}, false)
+  member.state.filters.paymentChannel = 'StrangerPay'
+  await member.state.fetchData()
+  assert.equal(member.calls.lists[0].paymentChannel, undefined)
+})
+
 test('admin order response retains its concrete payment channel through row normalization', async () => {
   const { state } = await setup({
-    async getOrders() { return { data: { list: [{ id: 1, user_group: 'A', payment_channel: 'fixture-channel' }], total: 1 } } },
+    async getOrders() { return { data: { list: [{ id: 1, user_group: 'A', payment_channel: 'fixture-channel', customer_ip: '2001:db8::1' }], total: 1 } } },
   }, true)
   await state.fetchData()
   assert.equal(state.isAdmin.value, true)
   assert.equal(state.tableData.value[0].payment_channel, 'fixture-channel')
+  assert.equal(state.tableData.value[0].customer_ip, '2001:db8::1')
 })
 
 test('merchant number keeps leading zeros and long digits and is sent unchanged as the order search', async () => {

@@ -1,0 +1,99 @@
+{
+  "capturedAt": "2026-10-27T16:06:24.600Z",
+  "base": "http://localhost:5173",
+  "viewport": {
+    "width": [
+      1440,
+      900,
+      640
+    ],
+    "height": 1000
+  },
+  "account": "admin",
+  "results": [
+    {
+      "page": "sites",
+      "route": "/dashboard/sites",
+      "width": 1440,
+      "file": "sites-1440.jpg",
+      "size": 111253
+    },
+    {
+      "page": "sites",
+      "route": "/dashboard/sites",
+      "width": 900,
+      "file": "sites-900.jpg",
+      "size": 57007
+    },
+    {
+      "page": "sites",
+      "route": "/dashboard/sites",
+      "width": 640,
+      "file": "sites-640.jpg",
+      "size": 46155
+    },
+    {
+      "page": "site-health",
+      "route": "/dashboard/site-health",
+      "width": 1440,
+      "file": "site-health-1440.jpg",
+      "size": 152460
+    },
+    {
+      "page": "site-health",
+      "route": "/dashboard/site-health",
+      "width": 900,
+      "file": "site-health-900.jpg",
+      "size": 56579
+    },
+    {
+      "page": "site-health",
+      "route": "/dashboard/site-health",
+      "width": 640,
+      "file": "site-health-640.jpg",
+      "size": 53021
+    },
+    {
+      "page": "history",
+      "route": "/crawler/history",
+      "width": 1440,
+      "file": "history-1440.jpg",
+      "size": 156848
+    },
+    {
+      "page": "history",
+      "route": "/crawler/history",
+      "width": 900,
+      "file": "history-900.jpg",
+      "size": 79730
+    },
+    {
+      "page": "history",
+      "route": "/crawler/history",
+      "width": 640,
+      "file": "history-640.jpg",
+      "size": 67643
+    },
+    {
+      "page": "schedule",
+      "route": "/crawler/schedule",
+      "width": 1440,
+      "file": "schedule-1440.jpg",
+      "size": 95308
+    },
+    {
+      "page": "schedule",
+      "route": "/crawler/schedule",
+      "width": 900,
+      "file": "schedule-900.jpg",
+      "size": 70866
+    },
+    {
+      "page": "schedule",
+      "route": "/crawler/schedule",
+      "width": 640,
+      "file": "schedule-640.jpg",
+      "size": 59270
+    }
+  ]
+}

@@ -3,7 +3,7 @@
     <PageHeader
       eyebrow="OPERATIONS CENTER"
       title="运营总览"
-      description="聚合站点、商品、订单与采集数据，快速判断今日经营状态"
+      description="聚合站点、订单与运营同步数据，快速判断今日经营状态"
     >
       <template #actions>
         <el-segmented v-if="isAdmin" v-model="userGroup" :options="groupOptions" @change="loadDashboard" />
@@ -78,41 +78,46 @@
     <DataPanel
       class="revenue-panel"
       title="收入转化与提成"
-      :description="`按当前统计周期汇总${isAdmin ? '个人绩效、团队提成与月度转化' : '个人绩效与月度转化'}`"
+      :description="`按当前统计周期汇总${isAdmin ? '小组' : '个人'}`"
     >
       <template #actions>
-        <el-button text size="small" :loading="revenueLoading" @click="loadDashboard">刷新统计</el-button>
-        <el-button v-if="isAdmin" size="small" @click="specialChannelDialog = true">上传特殊通道</el-button>
+        <div class="revenue-toolbar">
+          <div class="revenue-toolbar-buttons">
+            <el-button text size="small" :loading="revenueLoading" @click="loadDashboard">刷新统计</el-button>
+            <el-button v-if="isAdmin" size="small" @click="specialChannelDialog = true">上传特殊通道</el-button>
+            <el-tooltip placement="bottom-end" :content="revenueRuleText">
+              <el-button text size="small" :icon="InfoFilled">核算规则</el-button>
+            </el-tooltip>
+          </div>
 
-        <div class="revenue-date-control">
-          <span>订单统计</span>
-          <el-date-picker
-            v-model="revenueDateRange"
-            type="daterange"
-            value-format="YYYY-MM-DD"
-            range-separator="至"
-            start-placeholder="开始日期"
-            end-placeholder="结束日期"
-            class="revenue-date"
-            @change="loadDashboard"
-          />
+          <div class="revenue-toolbar-filters">
+            <div class="revenue-date-control">
+              <span>订单统计</span>
+              <el-date-picker
+                v-model="revenueDateRange"
+                type="daterange"
+                value-format="YYYY-MM-DD"
+                range-separator="至"
+                start-placeholder="开始日期"
+                end-placeholder="结束日期"
+                class="revenue-date"
+                @change="loadDashboard"
+              />
+            </div>
+
+            <div class="revenue-date-control">
+              <span>域名申请月份</span>
+              <el-date-picker
+                v-model="siteCreatedMonth"
+                type="month"
+                value-format="YYYY-MM"
+                placeholder="选择申请月份"
+                class="revenue-month"
+                @change="loadDashboard"
+              />
+            </div>
+          </div>
         </div>
-
-        <div class="revenue-date-control">
-          <span>域名申请月份</span>
-          <el-date-picker
-            v-model="siteCreatedMonth"
-            type="month"
-            value-format="YYYY-MM"
-            placeholder="选择申请月份"
-            class="revenue-month"
-            @change="loadDashboard"
-          />
-        </div>
-
-        <el-tooltip placement="bottom-end" :content="revenueRuleText">
-          <el-button text size="small" :icon="InfoFilled">核算规则</el-button>
-        </el-tooltip>
       </template>
 
       <el-tabs v-model="revenueTab" class="revenue-tabs">
@@ -121,16 +126,18 @@
             <el-table-column type="expand" label="详情" width="62">
               <template #default="{ row }"><RevenueRowDetails :details="personalDetails(row)" :breakdown="row.classification_breakdown" :category-breakdown="row.category_breakdown" show-category-sites /></template>
             </el-table-column>
-            <el-table-column prop="user_group" label="组别" width="70" />
-            <el-table-column prop="real_name" label="姓名" min-width="120" />
-            <el-table-column prop="site_count" label="所有站点" width="95" align="right" />
-            <el-table-column prop="valid_deduplicated_orders" label="有效去重" width="100" align="right" />
-            <el-table-column label="订单转化率" width="105" align="right"><template #default="{ row }">{{ formatPercent(row.order_conversion_rate) }}</template></el-table-column>
-            <el-table-column label="站点转化率" width="105" align="right"><template #default="{ row }">{{ formatPercent(row.site_conversion_rate) }}</template></el-table-column>
-            <el-table-column label="百站转化率" width="105" align="right"><template #default="{ row }">{{ formatPercent(row.hundred_site_conversion_rate) }}</template></el-table-column>
-            <el-table-column label="成功金额" min-width="130" align="right"><template #default="{ row }">{{ formatMoney(row.successful_amount) }}</template></el-table-column>
-            <el-table-column label="回款后成功金额" min-width="150" align="right"><template #default="{ row }">{{ formatMoney(row.recovered_successful_amount) }}</template></el-table-column>
-            <el-table-column label="组员总提成(RMB)" min-width="190" align="right" fixed="right"><template #default="{ row }"><div class="commission-breakdown"><strong>{{ formatCommission(row.total_member_commission_rmb) }}</strong><small><span>普通 {{ formatCommission(row.regular_commission_rmb) }}</span><span>批量 {{ formatCommission(row.batch_site_commission_rmb) }}</span></small></div></template></el-table-column>
+            <el-table-column prop="user_group" label="组别" width="70" sortable />
+            <el-table-column prop="real_name" label="姓名" min-width="120" sortable />
+            <el-table-column v-bind="revenueNumericSort('site_count')" label="所有站点" width="100" align="right" />
+            <el-table-column v-bind="revenueNumericSort('valid_deduplicated_orders')" label="有效去重" width="105" align="right" />
+            <el-table-column v-bind="revenueNumericSort('order_conversion_rate')" label="订单转化率" width="115" align="right"><template #default="{ row }">{{ formatPercent(row.order_conversion_rate) }}</template></el-table-column>
+            <el-table-column v-bind="revenueNumericSort('site_conversion_rate')" label="站点转化率" width="115" align="right"><template #default="{ row }">{{ formatPercent(row.site_conversion_rate) }}</template></el-table-column>
+            <el-table-column v-bind="revenueNumericSort('hundred_site_conversion_rate')" label="普通百站转化率" width="135" align="right"><template #default="{ row }">{{ formatPercent(row.hundred_site_conversion_rate) }}</template></el-table-column>
+            <el-table-column v-bind="revenueNumericSort('batch_hundred_site_conversion_rate')" label="批量百站转化率" width="135" align="right"><template #default="{ row }">{{ formatPercent(row.batch_hundred_site_conversion_rate) }}</template></el-table-column>
+            <el-table-column v-bind="revenueNumericSort('successful_amount')" label="成功金额" min-width="130" align="right"><template #default="{ row }">{{ formatMoney(row.successful_amount) }}</template></el-table-column>
+            <el-table-column v-bind="revenueNumericSort('recovered_successful_amount')" label="回款后成功金额" min-width="150" align="right"><template #default="{ row }">{{ formatMoney(row.recovered_successful_amount) }}</template></el-table-column>
+            <el-table-column v-bind="revenueNumericSort('recovered_successful_amount_rmb')" label="回款后成功金额（RMB）" min-width="185" align="right"><template #default="{ row }">{{ formatCommission(row.recovered_successful_amount_rmb) }}</template></el-table-column>
+            <el-table-column v-bind="revenueNumericSort('total_member_commission_rmb')" label="组员总提成(RMB)" min-width="190" align="right" fixed="right"><template #default="{ row }"><div class="commission-breakdown"><strong>{{ formatCommission(row.total_member_commission_rmb) }}</strong><small><span>普通 {{ formatCommission(row.regular_commission_rmb) }}</span><span>批量 {{ formatCommission(row.batch_site_commission_rmb) }}</span></small><small><span>特殊通道 {{ formatCommission(row.special_channel_commission_rmb) }}</span></small></div></template></el-table-column>
           </el-table>
         </el-tab-pane>
         <el-tab-pane v-if="canViewLeaderSummary" label="组长汇总" name="leaders">
@@ -140,14 +147,17 @@
             </el-table-column>
             <el-table-column prop="user_group" label="组别" width="70" />
             <el-table-column prop="leader_name" label="组长" min-width="120" />
+            <el-table-column prop="synced_special_channel_orders" label="特殊通道有效去重订单" width="185" align="right"><template #default="{ row }">{{ formatNumber(row.synced_special_channel_orders) }}</template></el-table-column>
             <el-table-column prop="member_count" label="成员" width="80" align="right" />
             <el-table-column prop="site_count" label="所有站点" width="95" align="right" />
             <el-table-column prop="valid_deduplicated_orders" label="有效去重" width="100" align="right" />
             <el-table-column label="订单转化率" width="105" align="right"><template #default="{ row }">{{ formatPercent(row.order_conversion_rate) }}</template></el-table-column>
             <el-table-column label="站点转化率" width="105" align="right"><template #default="{ row }">{{ formatPercent(row.site_conversion_rate) }}</template></el-table-column>
-            <el-table-column label="百站转化率" width="105" align="right"><template #default="{ row }">{{ formatPercent(row.hundred_site_conversion_rate) }}</template></el-table-column>
+            <el-table-column label="普通百站转化率" width="125" align="right"><template #default="{ row }">{{ formatPercent(row.hundred_site_conversion_rate) }}</template></el-table-column>
+            <el-table-column label="批量百站转化率" width="125" align="right"><template #default="{ row }">{{ formatPercent(row.batch_hundred_site_conversion_rate) }}</template></el-table-column>
             <el-table-column label="小组成功金额" min-width="145" align="right"><template #default="{ row }">{{ formatMoney(row.original_amount) }}</template></el-table-column>
             <el-table-column label="回款后成功金额" min-width="150" align="right"><template #default="{ row }">{{ formatMoney(row.recovered_successful_amount) }}</template></el-table-column>
+            <el-table-column label="回款后成功金额（RMB）" min-width="180" align="right"><template #default="{ row }">{{ formatCommission(row.recovered_successful_amount_rmb) }}</template></el-table-column>
             <el-table-column label="组长总提成(RMB)" min-width="210" align="right" fixed="right"><template #default="{ row }"><div class="commission-breakdown"><strong>{{ formatCommission(row.leader_total_commission_rmb ?? row.leader_commission_rmb) }}</strong><small><span>小组 {{ formatCommission(row.leader_commission_rmb) }}</span><span>个人 {{ formatCommission(row.leader_personal_commission_rmb) }}</span></small></div></template></el-table-column>
           </el-table>
         </el-tab-pane>
@@ -156,13 +166,26 @@
             <el-table-column type="expand" label="详情" width="62">
               <template #default="{ row }"><RevenueRowDetails :details="monthlyDetails(row)" :breakdown="row.classification_breakdown" :category-breakdown="row.category_breakdown" /></template>
             </el-table-column>
-            <el-table-column prop="site_month" label="申请月份" width="105" />
-            <el-table-column prop="user_group" label="组别" width="70" />
-            <el-table-column prop="real_name" label="姓名" min-width="120" />
-            <el-table-column prop="site_count" label="建站数" width="90" align="right" />
-            <el-table-column prop="valid_deduplicated_orders" label="有效去重" width="100" align="right" />
-            <el-table-column label="订单转化率" width="105" align="right"><template #default="{ row }">{{ formatPercent(row.order_conversion_rate ?? row.conversion_rate) }}</template></el-table-column>
-            <el-table-column label="成功金额" min-width="120" align="right"><template #default="{ row }">{{ formatMoney(row.successful_amount) }}</template></el-table-column>
+            <el-table-column prop="site_month" label="申请月份" width="105" sortable />
+            <el-table-column prop="user_group" label="组别" width="70" sortable />
+            <el-table-column prop="real_name" label="姓名" min-width="120" sortable />
+            <el-table-column v-bind="revenueNumericSort('site_count')" label="建站数" width="90" align="right" />
+            <el-table-column v-bind="revenueNumericSort('valid_deduplicated_orders')" label="有效去重" width="105" align="right" />
+            <el-table-column v-bind="revenueNumericSort('order_conversion_rate', 'conversion_rate')" label="订单转化率" width="115" align="right"><template #default="{ row }">{{ formatPercent(row.order_conversion_rate ?? row.conversion_rate) }}</template></el-table-column>
+            <el-table-column v-bind="revenueNumericSort('successful_amount')" label="成功金额" min-width="120" align="right"><template #default="{ row }">{{ formatMoney(row.successful_amount) }}</template></el-table-column>
+            <el-table-column v-bind="revenueNumericSort('recovered_successful_amount_rmb')" label="回款后成功金额（RMB）" min-width="185" align="right"><template #default="{ row }">{{ formatCommission(row.recovered_successful_amount_rmb) }}</template></el-table-column>
+          </el-table>
+        </el-tab-pane>
+        <el-tab-pane v-if="isAdmin" label="服务器订单" name="servers">
+          <p class="server-order-note">按当前站点所属服务器汇总；订单率为去重订单数 ÷ 当前站点数。月份按北京时间自然月统计，不受上方日期范围限制。</p>
+          <el-table :data="serverOrderSummary" stripe max-height="390" empty-text="暂无服务器订单数据" class="compact-revenue-table">
+            <el-table-column label="服务器" min-width="190" fixed="left"><template #default="{ row }">{{ row.server_name || '未命名' }}</template></el-table-column>
+            <el-table-column label="服务器 IP" min-width="140"><template #default="{ row }">{{ row.server_ip || '—' }}</template></el-table-column>
+            <el-table-column label="站点数" width="100" align="right" prop="total_site" sortable />
+            <el-table-column v-for="period in serverOrderPeriods" :key="period.count" :label="period.label" align="center">
+              <el-table-column :prop="period.count" label="去重订单" width="105" align="right" sortable><template #default="{ row }">{{ formatNumber(row[period.count]) }}</template></el-table-column>
+              <el-table-column :prop="period.rate" label="订单率" width="105" align="right" sortable><template #default="{ row }">{{ formatPercent(row[period.rate]) }}</template></el-table-column>
+            </el-table-column>
           </el-table>
         </el-tab-pane>
       </el-tabs>
@@ -170,6 +193,7 @@
     <el-dialog v-model="specialChannelDialog" title="上传特殊通道订单" width="580px" :close-on-click-modal="!specialChannelBusy" :close-on-press-escape="!specialChannelBusy" :show-close="!specialChannelBusy">
       <p>按建站人归属、提交时间统计。特殊通道金额 = 去重订单数 × {{ formatMoney(specialOrderAmount) }}。</p>
       <p>请上传已去重订单。文件中的域名、站点信息不保存，站点数量以现有站点列表为准。</p>
+      <p>仅在「收入参数 → 特殊通道入账方式」选择 Excel 上传时计入收入；自动模式下上传的数据保留，切回 Excel 后计入。</p>
       <p>{{ specialSettlementDescription }}。单笔金额和结算方式可在「收入参数」修改。</p>
       <p>相同平台订单号重复上传会跳过；缺少建站人的订单会在结果中提示。</p>
       <el-upload v-model:file-list="specialChannelFiles" accept=".xlsx" :auto-upload="false" :limit="1" :disabled="specialChannelBusy" :on-change="onSpecialChannelFileChange" :on-exceed="onSpecialChannelFileExceed" :on-remove="clearSpecialChannelResult">
@@ -259,7 +283,7 @@ async function uploadSpecialChannel() {
   try {
     const response = await importSpecialChannelOrders(file)
     specialChannelResult.value = response.data
-    ElMessage.success('特殊通道订单已导入')
+    ElMessage.success(response.data?.included_in_settlement === false ? '已导入保存；当前为自动入账模式，上传记录暂不计入收入' : '特殊通道订单已导入')
     await loadDashboard()
   } catch {
     // The request interceptor displays the server's validation error.
@@ -294,6 +318,11 @@ const formatPlainMoney = value => value === undefined || value === null ? '—' 
 const formatCommission = value => value === undefined || value === null ? '—' : `¥${formatPlainMoney(value)}`
 const formatPercent = value => value === undefined || value === null ? '—' : `${toNumber(value).toFixed(2)}%`
 const formatRate = value => value === undefined || value === null ? '—' : `${(toNumber(value) * 100).toFixed(2)}%`
+const revenueNumericSort = (prop, fallback) => ({
+  prop,
+  sortable: true,
+  sortBy: row => Number(row[prop] ?? row[fallback] ?? Number.NEGATIVE_INFINITY),
+})
 const revenueParameters = computed(() => revenue.value.parameters || {})
 const specialOrderAmount = computed(() => revenueParameters.value.special_channel_order_amount ?? 30)
 const specialSettlementDescription = computed(() => revenueParameters.value.special_channel_settlement_mode === 'AFTER_RECOVERY'
@@ -302,12 +331,20 @@ const specialSettlementDescription = computed(() => revenueParameters.value.spec
 const personalPerformance = computed(() => revenue.value.personal_performance || [])
 const leaderSummary = computed(() => revenue.value.leader_summary || [])
 const monthlyConversion = computed(() => revenue.value.monthly_conversion || [])
+const serverOrderSummary = computed(() => revenue.value.server_order_summary || [])
+const serverOrderPeriods = [
+  { label: '总计', count: 'total_order_count', rate: 'total_order_rate' },
+  { label: '两个月前', count: 'last_two_month_order_count', rate: 'last_two_month_rate' },
+  { label: '上月', count: 'last_month_order_count', rate: 'last_month_rate' },
+  { label: '本月', count: 'current_month_order_count', rate: 'current_month_order_rate' },
+]
 const personalDetails = row => [
   { label: '账号', value: row.accounts || '—' },
   { label: '去重订单', value: formatNumber(row.deduplicated_orders) },
   { label: '有效出单站点', value: formatNumber(row.valid_ordered_site_count) },
   { label: '成功订单', value: formatNumber(row.successful_orders) },
-  { label: '特殊通道订单', value: formatNumber(row.special_channel_orders) },
+  { label: '特殊通道有效去重订单', value: formatNumber(row.synced_special_channel_orders) },
+  { label: '特殊通道入账订单', value: formatNumber(row.special_channel_orders) },
   { label: '特殊通道计价订单', value: formatNumber(row.special_channel_successful_orders) },
   { label: '特殊通道成功金额', value: formatMoney(row.special_channel_amount) },
   { label: '特殊通道实习生同步', value: formatMoney(row.special_channel_synced_amount) },
@@ -320,17 +357,24 @@ const personalDetails = row => [
   { label: '批量提成基数', value: formatCommission(row.batch_site_commission_base_rmb) },
   { label: '普通提成', value: formatCommission(row.regular_commission_rmb) },
   { label: `批量提成（${formatRate(row.batch_site_commission_rate)}）`, value: formatCommission(row.batch_site_commission_rmb) },
+  { label: '特殊通道提成基数', value: formatCommission(row.special_channel_commission_base_rmb) },
+  { label: `特殊通道提成（${formatRate(row.special_channel_commission_rate)}）`, value: formatCommission(row.special_channel_commission_rmb) },
 ]
 const leaderDetails = row => [
+  { label: '特殊通道有效去重订单', value: formatNumber(row.synced_special_channel_orders) },
+  { label: '特殊通道入账订单', value: formatNumber(row.special_channel_orders) },
   { label: '所有站点', value: formatNumber(row.site_count) },
   { label: '去重订单', value: formatNumber(row.deduplicated_orders) },
   { label: '有效出单站点', value: formatNumber(row.valid_ordered_site_count) },
   { label: '组长个人业绩', value: formatMoney(row.leader_personal_amount) },
   { label: '实习生同步', value: formatMoney(row.synced_amount) },
   { label: '特殊通道实习生同步', value: formatMoney(row.special_channel_synced_amount) },
-  { label: '小组提成基数', value: formatMoney(row.commission_base_amount) },
-  { label: '回款后提成基数', value: formatMoney(row.recovered_commission_base_amount) },
-  { label: '小组提成', value: formatCommission(row.leader_commission_rmb) },
+  { label: '小组正常通道提成基数', value: formatMoney(row.commission_base_amount) },
+  { label: '正常通道回款后提成基数', value: formatMoney(row.recovered_commission_base_amount) },
+  { label: '特殊通道回款后提成基数', value: formatMoney(row.recovered_special_commission_base_amount) },
+  { label: '小组正常通道提成', value: formatCommission(row.leader_normal_commission_rmb) },
+  { label: '小组特殊通道提成', value: formatCommission(row.leader_special_channel_commission_rmb) },
+  { label: '小组提成合计', value: formatCommission(row.leader_commission_rmb) },
   { label: '个人提成', value: formatCommission(row.leader_personal_commission_rmb) },
 ]
 const monthlyDetails = row => [
@@ -386,7 +430,7 @@ const revenueRuleText = computed(() => {
   const rate = revenueParameters.value.exchange_rate || '—'
   const factor = revenueParameters.value.rate_factor || '—'
   const leader = isAdmin.value ? '组长 2% · ' : ''
-  return `特殊通道：去重订单数 × ${formatMoney(specialOrderAmount.value)} · ${specialSettlementDescription.value} · 汇率 ${rate} · 回款系数 ${factor} · 提成规则：${leader}普通 3/5/8% · 批量 2/4/6%`
+  return `特殊通道：去重订单数 × ${formatMoney(specialOrderAmount.value)} · ${specialSettlementDescription.value} · 汇率 ${rate} · 回款系数 ${factor} · 提成规则：${leader}普通与特殊通道各自按 3/5/8% 计档 · 批量 2/4/6%`
 })
 
 let dashboardRequestId = 0
@@ -620,6 +664,47 @@ onMounted(async () => {
   margin-top: 16px;
 }
 
+.revenue-panel :deep(.cf-panel__header) {
+  align-items: stretch;
+  flex-direction: column;
+}
+
+.revenue-panel :deep(.cf-panel__actions) {
+  width: 100%;
+  min-width: 0;
+}
+
+.revenue-toolbar,
+.revenue-toolbar-buttons,
+.revenue-toolbar-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.revenue-toolbar {
+  width: 100%;
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.revenue-toolbar-filters {
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.revenue-toolbar-buttons {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.revenue-toolbar-buttons :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+
 .revenue-date-control {
   display: flex;
   align-items: center;
@@ -633,12 +718,16 @@ onMounted(async () => {
   white-space: nowrap;
 }
 
-.revenue-date {
+.revenue-date-control :deep(.revenue-date.el-range-editor) {
   width: 236px;
+  min-width: 0;
+  flex: 0 0 236px;
 }
 
-.revenue-month {
+.revenue-date-control :deep(.revenue-month.el-date-editor) {
   width: 150px;
+  min-width: 0;
+  flex: 0 0 150px;
 }
 
 .revenue-tabs {
@@ -670,6 +759,7 @@ onMounted(async () => {
   white-space: nowrap;
 }
 
+.server-order-note { margin: 0 0 10px; color: var(--el-text-color-secondary); font-size: var(--cf-text-small); }
 .compact-revenue-table {
   container-type: inline-size;
 }
@@ -794,9 +884,14 @@ onMounted(async () => {
     flex-direction: column;
   }
 
-  .revenue-date,
-  .revenue-month {
+  .revenue-toolbar-filters {
     width: 100%;
+  }
+
+  .revenue-date-control :deep(.revenue-date.el-range-editor),
+  .revenue-date-control :deep(.revenue-month.el-date-editor) {
+    width: 100%;
+    flex: 0 1 100%;
   }
 }
 @media (min-width: 561px) and (max-width: 900px) {

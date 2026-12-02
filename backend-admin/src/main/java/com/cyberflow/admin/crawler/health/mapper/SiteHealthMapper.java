@@ -13,7 +13,7 @@ import java.util.Map;
 @Mapper
 public interface SiteHealthMapper {
 
-    @Select("SELECT site_domain, server_name, server_ip, admin_name, user_group, created_at " +
+    @Select("SELECT id, site_domain, server_name, server_ip, admin_name, user_group, created_at, last_submitted_at " +
             "FROM site_info WHERE TRIM(COALESCE(site_domain, '')) <> '' ORDER BY server_ip, site_domain")
     List<Map<String, Object>> listTargets();
 
@@ -101,7 +101,7 @@ public interface SiteHealthMapper {
               <if test='keyword != null and keyword != ""'>AND (site_domain LIKE CONCAT('%',#{keyword},'%') OR server_name LIKE CONCAT('%',#{keyword},'%') OR server_ip LIKE CONCAT('%',#{keyword},'%') OR admin_name LIKE CONCAT('%',#{keyword},'%') OR reason LIKE CONCAT('%',#{keyword},'%'))</if>
               <if test='ownerName != null and ownerName != ""'>AND FIND_IN_SET(admin_name,#{ownerName}) &gt; 0</if>
             </where>
-            ORDER BY CASE status WHEN 'UNHEALTHY' THEN 0 ELSE 1 END, checked_at DESC, site_domain
+            ORDER BY CASE status WHEN 'UNHEALTHY' THEN 0 WHEN 'REVIEW' THEN 1 ELSE 2 END, checked_at DESC, site_domain
             LIMIT #{offset}, #{size}
             </script>
             """)
@@ -116,6 +116,7 @@ public interface SiteHealthMapper {
             SELECT COUNT(*) AS total,
                    COALESCE(SUM(status='HEALTHY'),0) AS healthy,
                    COALESCE(SUM(status='UNHEALTHY'),0) AS unhealthy,
+                   COALESCE(SUM(status='REVIEW'),0) AS review,
                    MAX(checked_at) AS lastCheckedAt
             FROM site_health_status
             <where>

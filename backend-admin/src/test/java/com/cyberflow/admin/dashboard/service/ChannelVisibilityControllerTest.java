@@ -49,15 +49,19 @@ class ChannelVisibilityControllerTest {
     @BeforeEach void setup() {
         reset(configService,scopes,mapper);
         mvc=MockMvcBuilders.standaloneSetup(configController,channelController).setControllerAdvice(new GlobalExceptionHandler()).build();
-        var config=Map.<String,Object>of("specialChannels",List.of("private-channel"),"specialChannelOrderAmount",30);
+        var config=Map.<String,Object>of("specialChannels",List.of("private-channel"),"specialChannelOrderAmount",30,
+                "c4ChannelMerchants", List.of("private-merchant"));
+        var runtime = Map.<String, Object>of("revenue", config, "c4ChannelApi", Map.of("password", "******"));
         when(configService.getRevenueConfig()).thenReturn(config);
         when(configService.updateRevenueConfig(anyMap())).thenReturn(config);
+        when(configService.getRuntimeConfig(true)).thenReturn(runtime);
+        when(configService.updateRuntimeConfig(anyMap())).thenReturn(runtime);
         when(mapper.paymentChannels()).thenReturn(List.of("private-channel"));
     }
     @AfterEach void clearAuth() {SecurityContextHolder.clearContext();}
     void member() {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("member",null,
-                AuthorityUtils.createAuthorityList("ROLE_OPERATOR","crawler:revenue:view","crawler:revenue:update")));
+                AuthorityUtils.createAuthorityList("ROLE_OPERATOR","crawler:revenue:view","crawler:revenue:update","crawler:order:view","crawler:order:config")));
         when(scopes.current()).thenReturn(new DataScope(false,false,"A-member",List.of(),java.util.Set.of()));
     }
     @Test void memberCannotReadListOrReceiveNamesInConfigReadAndSaveResponses() throws Exception {
@@ -65,7 +69,8 @@ class ChannelVisibilityControllerTest {
         mvc.perform(get("/admin/crawler/config/revenue/channels")).andExpect(status().isForbidden());
         verifyNoInteractions(mapper);
         mvc.perform(get("/admin/crawler/config/revenue")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.specialChannels").doesNotExist()).andExpect(jsonPath("$.data.specialChannelOrderAmount").value(30));
+                .andExpect(jsonPath("$.data.specialChannels").doesNotExist()).andExpect(jsonPath("$.data.specialChannelOrderAmount").value(30))
+                .andExpect(jsonPath("$.data.c4ChannelMerchants").doesNotExist());
         mvc.perform(put("/admin/crawler/config/revenue").contentType(MediaType.APPLICATION_JSON).content("{\"rateFactor\":0.5}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.specialChannels").doesNotExist());
     }
@@ -73,7 +78,20 @@ class ChannelVisibilityControllerTest {
         member();
         mvc.perform(put("/admin/crawler/config/revenue").contentType(MediaType.APPLICATION_JSON).content("{\"specialChannels\":[\"private-channel\"]}"))
                 .andExpect(status().isForbidden());
+        mvc.perform(put("/admin/crawler/config/revenue").contentType(MediaType.APPLICATION_JSON).content("{\"c4ChannelMerchants\":[\"private-merchant\"]}"))
+                .andExpect(status().isForbidden());
         verify(configService,never()).updateRevenueConfig(anyMap());
+    }
+    @Test void memberCannotReadOrChangeC4SettingsEvenWithOrderEditPermission() throws Exception {
+        member();
+        mvc.perform(get("/admin/crawler/config")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.c4ChannelApi").doesNotExist());
+        mvc.perform(put("/admin/crawler/config").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.c4ChannelApi").doesNotExist())
+                .andExpect(jsonPath("$.data.revenue").doesNotExist());
+        mvc.perform(put("/admin/crawler/config").contentType(MediaType.APPLICATION_JSON).content("{\"c4ChannelApi\":{\"enabled\":true}}"))
+                .andExpect(status().isForbidden());
+        verify(configService).updateRuntimeConfig(Map.of());
     }
     @Test void adminCanReadAndConfigureChannels() throws Exception {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("admin",null,AuthorityUtils.createAuthorityList("ROLE_ADMIN")));

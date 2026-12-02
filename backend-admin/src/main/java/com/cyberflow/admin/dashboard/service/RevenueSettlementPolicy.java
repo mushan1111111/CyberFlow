@@ -5,10 +5,15 @@ import java.math.RoundingMode;
 import java.util.*;
 
 /** One definition of special-channel pricing and the point at which recovery is applied. */
-public record RevenueSettlementPolicy(BigDecimal orderAmount, String mode, List<String> excludedGroups, List<String> specialChannels) {
+public record RevenueSettlementPolicy(BigDecimal orderAmount, String mode, List<String> excludedGroups, List<String> specialChannels, String source) {
     public static final BigDecimal SUCCESS_RATE = BigDecimal.ONE;
     public static final String BEFORE = "BEFORE_RECOVERY";
     public static final String AFTER = "AFTER_RECOVERY";
+
+    /** Only one special-order source contributes to settlement at a time. */
+    public boolean automaticChannelPricingEnabled() {
+        return "AUTO".equals(source);
+    }
 
     public static RevenueSettlementPolicy from(Map<String, Object> config) {
         BigDecimal amount;
@@ -42,7 +47,11 @@ public record RevenueSettlementPolicy(BigDecimal orderAmount, String mode, List<
                     || names.contains(name.trim())) throw new IllegalArgumentException("特殊通道名称不能为空、重复或超过 100 字符");
             names.add(name.trim());
         }
-        return new RevenueSettlementPolicy(amount, mode, List.copyOf(excluded), List.copyOf(names));
+        String source = Objects.toString(config.get("specialChannelSource"), "EXCEL");
+        if (!Set.of("EXCEL", "AUTO").contains(source)) {
+            throw new IllegalArgumentException("特殊通道入账方式必须为 EXCEL 或 AUTO");
+        }
+        return new RevenueSettlementPolicy(amount, mode, List.copyOf(excluded), List.copyOf(names), source);
     }
 
     public BigDecimal specialAmount(long orders) {

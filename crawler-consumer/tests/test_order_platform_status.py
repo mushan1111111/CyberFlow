@@ -86,8 +86,9 @@ class OrderPlatformStatusTest(unittest.IsolatedAsyncioTestCase):
         await consumer._save_orders([{'id': 1, 'orderSn':'merchant-1', 'product_host': 'shop.test', 'is_fraud': '0', 'is_alarm': '10009', 'is_valid': 0}], 'A')
         sql, params = next((sql, params) for sql, params in cursor.queries if 'INSERT INTO orders' in sql)
         self.assertIn('is_fraud=COALESCE(VALUES(is_fraud), is_fraud)', sql)
-        self.assertEqual(1, params[-1])
-        self.assertEqual(10009, params[-2])
+        self.assertEqual(1, params[-2])
+        self.assertEqual(10009, params[-3])
+        self.assertIsNone(params[-1])
         self.assertEqual(0, params[10])
 
     def test_pagination_uses_actual_platform_page_size_and_total(self):

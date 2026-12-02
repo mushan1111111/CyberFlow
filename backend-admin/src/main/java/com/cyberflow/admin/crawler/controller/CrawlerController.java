@@ -72,7 +72,7 @@ public class CrawlerController {
      * @return 任务状态信息，包含 task_id、state、result 等字段
      */
     @GetMapping("/status/{taskId}")
-    @PreAuthorize("hasAnyAuthority('crawler:site:start', 'crawler:collect:start', 'crawler:order:start', 'crawler:site:config:crawl')")
+    @PreAuthorize("hasAnyAuthority('crawler:site:start', 'crawler:collect:start', 'crawler:order:start')")
     public Result<Map<String, Object>> status(@PathVariable String taskId) {
         return Result.ok(crawlerService.getTaskStatus(taskId));
     }

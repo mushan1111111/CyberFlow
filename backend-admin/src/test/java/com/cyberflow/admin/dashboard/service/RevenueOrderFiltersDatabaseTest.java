@@ -18,6 +18,98 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Disposable, randomly named test schemas keep fixture writes separate from business tables. */
 @EnabledIfEnvironmentVariable(named = "CYBERFLOW_REPORT_DB_TEST", matches = "1")
 class RevenueOrderFiltersDatabaseTest {
+    @Test
+    void specialShortcutUsesOneFirstQualifyingAttemptBeforeDatesPaginationAndTotals() throws Exception {
+        try (var fixture = fixture()) {
+            try (var sql = fixture.session().getConnection().createStatement()) {
+                sql.executeUpdate("INSERT INTO orders (id,amount,user_group,admin_name,product_host,merchant_order_num,create_time,card_number,is_valid,is_fraud,payment_channel,shipping_email) VALUES "
+                        + "(900,10,'A','alice','special.test','m1','2026-10-21','511111******1111',0,0,'StrangerPay','same@test'),"
+                        + "(901,10,'A','alice','special.test','m1','2026-10-22','411111******1111',0,0,'StrangerPay','same@test'),"
+                        + "(902,10,'A','alice','special.test','m1','2026-10-23','411111******2222',0,0,'StrangerPay','same@test'),"
+                        + "(903,20,'A','alice','special.test','m2','2026-10-22','411111******3333',0,1,'StrangerPay','same@test'),"
+                        + "(904,30,'A','alice','special.test','invalid','2026-10-22','411111******1111',1,0,'StrangerPay','same@test'),"
+                        + "(905,30,'A','alice','special.test','other-channel','2026-10-22','411111******1111',0,0,'regular','same@test'),"
+                        + "(906,30,'A','','special.test','unassigned','2026-10-22','411111******1111',0,0,'StrangerPay','same@test'),"
+                        + "(907,30,'A','alice','special.test','prior','2026-10-20','411111******1111',0,0,'StrangerPay','same@test'),"
+                        + "(908,30,'A','alice','special.test','prior','2026-10-22','411111******1111',0,0,'StrangerPay','same@test'),"
+                        + "(909,40,'A','alice','www.special.test','normalized','2026-10-22','411111******1111',0,0,'StrangerPay','same@test'),"
+                        + "(910,40,'A','alice','special.test','normalized','2026-10-22','411111******1111',0,0,'StrangerPay','same@test')");
+            }
+            var mapper = fixture.getMapper(OrderMapper.class);
+            var channels = List.of("StrangerPay");
+            var rows = mapper.listOrdersFiltered(null,null,"A",null,null,null,null,null,"2026-10-22","2026-10-23",0,50,null,null,null,null,null,channels);
+            assertEquals(Set.of(901L,903L,909L), rows.stream().map(r -> ((Number)r.get("id")).longValue()).collect(java.util.stream.Collectors.toSet()));
+            assertEquals(3L, mapper.countOrdersFiltered(null,null,"A",null,null,null,null,null,"2026-10-22","2026-10-23",null,null,null,null,null,channels));
+            var summary = mapper.summarizeOrdersFiltered(null,null,"A",null,null,null,null,null,"2026-10-22","2026-10-23",null,null,null,null,null,channels);
+            assertEquals(3L, ((Number)summary.get("total_count")).longValue());
+            assertEquals(new BigDecimal("70.00"), summary.get("total_amount"));
+            assertEquals(1, mapper.listOrdersFiltered(null,null,"A",null,null,null,null,null,"2026-10-22","2026-10-23",1,1,null,null,null,null,null,channels).size());
+            assertEquals(0L, mapper.countOrdersFiltered(null,null,"A",null,null,null,null,null,"2026-10-23","2026-10-23",null,null,null,null,null,channels));
+            assertEquals(0L, mapper.countOrdersFiltered(null,null,"A",null,null,null,null,null,null,null,null,null,null,null,null,List.of()));
+        }
+    }
+    @Test
+    void cardPlatformsFilterRowsCountsAndSummariesAndMaskRawNumbers() throws Exception {
+        try (var fixture = fixture()) {
+            var samples = List.of(
+                    Map.entry("4111111111111111", "VISA"),
+                    Map.entry(" 411111******2222 ", "VISA"),
+                    Map.entry("511111******3333", "MASTERCARD"),
+                    Map.entry("222100******4444", "MASTERCARD"),
+                    Map.entry("272099******5555", "MASTERCARD"),
+                    Map.entry("222000******4444", "OTHER"),
+                    Map.entry("272100******5555", "OTHER"),
+                    Map.entry("371234*****1234", "AMEX"),
+                    Map.entry("601100******1234", "DISCOVER"),
+                    Map.entry("352800******1234", "JCB"),
+                    Map.entry("361234******1234", "DINERS"),
+                    Map.entry("621234******1234", "UNIONPAY"),
+                    Map.entry("811234******1234", "UNIONPAY"),
+                    Map.entry("******1234", "UNKNOWN"), Map.entry("", "UNKNOWN"));
+            try (var insert = fixture.session().getConnection().prepareStatement(
+                    "INSERT INTO orders(id,amount,create_time,product_host,user_group,admin_name,card_number) VALUES (?,10,'2026-10-22','card.test','A','alice',?)")) {
+                for (int i=0; i<samples.size(); i++) {
+                    insert.setInt(1, 500+i); insert.setString(2, samples.get(i).getKey()); insert.executeUpdate();
+                }
+            }
+            var mapper = fixture.getMapper(OrderMapper.class);
+            for (String platform : samples.stream().map(Map.Entry::getValue).distinct().toList()) {
+                long expected = samples.stream().filter(s -> s.getValue().equals(platform)).count();
+                var rows = mapper.listOrdersFiltered(null,null,"A","card.test",null,null,null,null,null,null,0,50,null,null,null,null,platform, null);
+                assertEquals(expected, rows.size());
+                assertTrue(rows.stream().allMatch(r -> platform.equals(r.get("card_platform"))));
+                assertEquals(expected, mapper.countOrdersFiltered(null,null,"A","card.test",null,null,null,null,null,null,null,null,null,null,platform, null));
+                var totals = mapper.summarizeOrdersFiltered(null,null,"A","card.test",null,null,null,null,null,null,null,null,null,null,platform, null);
+                assertEquals(expected, ((Number)totals.get("total_count")).longValue());
+                assertEquals(0, new BigDecimal(expected*10).compareTo((BigDecimal)totals.get("total_amount")));
+                if (platform.equals("VISA")) {
+                    assertTrue(rows.stream().anyMatch(r -> "411111******1111".equals(r.get("card_number"))));
+                    assertTrue(rows.stream().noneMatch(r -> "4111111111111111".equals(r.get("card_number"))));
+                }
+            }
+        }
+    }
+    @Test
+    void validAndExactChannelFiltersMatchRowsCountsAndTotalsWithoutAddingRiskConditions() throws Exception {
+        try (var fixture = fixture()) {
+            platformFixtures(fixture);
+            try (var sql = fixture.session().getConnection().createStatement()) {
+                sql.executeUpdate("UPDATE orders SET payment_channel='StrangerPay' WHERE id IN (101,102,103,104)");
+                sql.executeUpdate("UPDATE orders SET customer_ip='2001:db8::1' WHERE id=101 AND user_group='A'");
+            }
+            var mapper = fixture.getMapper(OrderMapper.class);
+            var rows = mapper.listOrdersFiltered(null,null,"A",null,null,null,null,null,null,null,0,50,null,null,0,"StrangerPay", null, null);
+            assertEquals(2, rows.size());
+            assertTrue(rows.stream().anyMatch(r -> "2001:db8::1".equals(r.get("customer_ip"))));
+            assertTrue(rows.stream().allMatch(r -> ((Number)r.get("is_valid")).intValue() == 0));
+            assertTrue(rows.stream().anyMatch(r -> ((Number)r.get("is_fraud")).intValue() == 1));
+            assertEquals(2L, mapper.countOrdersFiltered(null,null,"A",null,null,null,null,null,null,null,null,null,0,"StrangerPay", null, null));
+            var totals = mapper.summarizeOrdersFiltered(null,null,"A",null,null,null,null,null,null,null,null,null,0,"StrangerPay", null, null);
+            assertEquals(2L, ((Number)totals.get("total_count")).longValue());
+            assertEquals(2L, mapper.countOrdersFiltered(null,null,"A",null,null,null,null,null,null,null,null,null,1,"StrangerPay", null, null));
+            assertEquals(0L, mapper.countOrdersFiltered(null,null,"A",null,null,null,null,null,null,null,null,null,0,"strangerpay", null, null));
+        }
+    }
     private record Fixture(SqlSession session, String schema) implements AutoCloseable {
         <T> T getMapper(Class<T> type) { return session.getMapper(type); }
         @Override
@@ -66,10 +158,10 @@ class RevenueOrderFiltersDatabaseTest {
                 sql.execute("CREATE TABLE retired_site_info LIKE site_info");
                 sql.execute("CREATE TABLE orders (id BIGINT, amount DECIMAL(10,2), currency VARCHAR(10), " +
                         "create_time DATETIME, product_host VARCHAR(255), pay_status_text VARCHAR(50), " +
-                        "customer_ip_country VARCHAR(100), shipping_email VARCHAR(255), shipping_address JSON, " +
+                        "customer_ip VARCHAR(45), customer_ip_country VARCHAR(100), shipping_email VARCHAR(255), shipping_address JSON, " +
                         "admin_name VARCHAR(100), user_group VARCHAR(32), theme_name VARCHAR(100), " +
                         "product_category VARCHAR(100), site_tag INT, product_info JSON, is_valid INT, is_fraud INT DEFAULT 0, dedupe_key VARCHAR(64), " +
-                        "payment_channel VARCHAR(100) DEFAULT '', merchant_order_num VARCHAR(128) DEFAULT '') " +
+                        "payment_channel VARCHAR(100) DEFAULT '', merchant_order_num VARCHAR(128) DEFAULT '',card_number VARCHAR(100)) " +
                         "CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci");
                 sql.executeUpdate("INSERT INTO site_info VALUES " +
                         "('live.test','alice','A',1,JSON_ARRAY('家居','家居','户外'),NULL,'2026-09-15','2026-10-01')," +
@@ -120,15 +212,15 @@ class RevenueOrderFiltersDatabaseTest {
             }
             var orders = fixture.getMapper(OrderMapper.class);
             String number = "0001234567890123456789";
-            var rows = orders.listOrdersFiltered(number,null,"A",null,null,null,null,null,null,null,0,20,null,null);
+            var rows = orders.listOrdersFiltered(number,null,"A",null,null,null,null,null,null,null,0,20,null,null, null, null, null, null);
             assertEquals(1,rows.size());
             assertEquals(number,rows.get(0).get("merchant_order_num"));
             assertEquals(808080L,((Number)rows.get(0).get("id")).longValue());
-            assertEquals(1L,orders.countOrdersFiltered(number,null,"A",null,null,null,null,null,null,null,null,null));
-            var summary = orders.summarizeOrdersFiltered(number,null,"A",null,null,null,null,null,null,null,null,null);
+            assertEquals(1L,orders.countOrdersFiltered(number,null,"A",null,null,null,null,null,null,null,null,null, null, null, null, null));
+            var summary = orders.summarizeOrdersFiltered(number,null,"A",null,null,null,null,null,null,null,null,null, null, null, null, null);
             assertEquals(1L,((Number)summary.get("total_count")).longValue());
             assertEquals(new BigDecimal("10.00"),summary.get("total_amount"));
-            assertEquals(0L,orders.countOrdersFiltered("808080",null,"A",null,null,null,null,null,null,null,null,null));
+            assertEquals(0L,orders.countOrdersFiltered("808080",null,"A",null,null,null,null,null,null,null,null,null, null, null, null, null));
         }
     }
 
@@ -139,11 +231,11 @@ class RevenueOrderFiltersDatabaseTest {
             for (int type = 0; type <= 2; type++) {
                 int expectedType = type;
                 var rows = orders.listOrdersFiltered(null, null, "A", null, null, null, null,
-                        null, "2026-10-01", "2026-10-16", 0, 10, type, null);
+                        null, "2026-10-01", "2026-10-16", 0, 10, type, null, null, null, null, null);
                 long total = orders.countOrdersFiltered(null, null, "A", null, null, null, null,
-                        null, "2026-10-01", "2026-10-16", type, null);
+                        null, "2026-10-01", "2026-10-16", type, null, null, null, null, null);
                 var summary = orders.summarizeOrdersFiltered(null, null, "A", null, null, null, null,
-                        null, "2026-10-01", "2026-10-16", type, null);
+                        null, "2026-10-01", "2026-10-16", type, null, null, null, null, null);
                 assertEquals(total, rows.size());
                 assertEquals(total, ((Number) summary.get("total_count")).longValue());
                 assertTrue(rows.stream().allMatch(row -> ((Number) row.get("site_tag")).intValue() == expectedType));
@@ -152,11 +244,11 @@ class RevenueOrderFiltersDatabaseTest {
                 assertEquals(type == 2 ? 1 : 2, total);
             }
             var paid = orders.summarizeOrdersFiltered(null, null, "A", "live.test", "已支付", "USD", null,
-                    "alice", "2026-10-01", "2026-10-16", 1, null);
+                    "alice", "2026-10-01", "2026-10-16", 1, null, null, null, null, null);
             assertEquals(1L, ((Number) paid.get("paid_count")).longValue());
             assertEquals(new BigDecimal("10.00"), paid.get("paid_amount"));
             assertEquals(6L, orders.countOrdersFiltered(null, null, null, null, null, null, null,
-                    null, null, null, null, null));
+                    null, null, null, null, null, null, null, null, null));
         }
     }
 
@@ -259,9 +351,9 @@ class RevenueOrderFiltersDatabaseTest {
             platformFixtures(fixture);
             var orders = fixture.getMapper(OrderMapper.class);
             for (String state : List.of("RISK", "NORMAL", "UNKNOWN")) {
-                var rows = orders.listOrdersFiltered(null, null, null, null, null, null, null, null, null, null, 0, 50, null, state);
-                long count = orders.countOrdersFiltered(null, null, null, null, null, null, null, null, null, null, null, state);
-                var totals = orders.summarizeOrdersFiltered(null, null, null, null, null, null, null, null, null, null, null, state);
+                var rows = orders.listOrdersFiltered(null, null, null, null, null, null, null, null, null, null, 0, 50, null, state, null, null, null, null);
+                long count = orders.countOrdersFiltered(null, null, null, null, null, null, null, null, null, null, null, state, null, null, null, null);
+                var totals = orders.summarizeOrdersFiltered(null, null, null, null, null, null, null, null, null, null, null, state, null, null, null, null);
                 assertEquals(count, rows.size());
                 assertEquals(count, ((Number) totals.get("total_count")).longValue());
                 assertTrue(rows.stream().allMatch(row -> row.get("risk_status").equals(state)));
@@ -302,7 +394,7 @@ class RevenueOrderFiltersDatabaseTest {
             assertEquals(25L, ((Number) summary.get("valid_deduplicated_orders")).longValue());
             assertEquals(32L, ((Number) summary.get("risk_orders")).longValue());
             assertEquals(77L, orders.countOrdersFiltered(null, null, "B", null, null, null, null,
-                    null, "2026-10-27", "2026-10-27", null, null));
+                    null, "2026-10-27", "2026-10-27", null, null, null, null, null, null));
             var group = revenue.groupOrderStats("B", "2026-10-27", "2026-10-27").get(0);
             assertEquals(34L, ((Number) group.get("total_orders")).longValue());
             assertEquals(25L, ((Number) group.get("valid_orders")).longValue());

@@ -34,7 +34,37 @@ class CrawlerConfigServiceTest {
         var platform = (Map<String,Object>) strategy.get("channelPlatform");
         assertEquals("fixture-admin", platform.get("username"));
         assertEquals("http://216.152.147.6", platform.get("baseUrl"));
+        assertEquals(false, strategy.containsKey("c4ChannelApi"));
         assertEquals(false, ((Map<?,?>)service.getRuntimeConfig(true).get("orderStrategy")).containsKey("channelPlatform"));
+    }
+
+    @Test
+    void selectsC4ChannelPlatformWithRevenueMerchantsAndMasksItsPassword() {
+        var mapper = mock(CrawlerRuntimeConfigMapper.class);
+        var service = new CrawlerConfigService(mapper, null, new ObjectMapper(), null);
+        var password = row("c4ChannelApi", "password", "false");
+        password.setSensitive(1);
+        when(mapper.selectList(any())).thenReturn(List.of(
+                row("c4ChannelApi", "enabled", "true"), row("c4ChannelApi", "account", "fixture-platform"), password,
+                row("revenue", "c4ChannelMerchants", "[\"Merchant One\",\"Merchant Two\"]")));
+        var strategy = service.getOrderStrategy();
+        var platform = (Map<?, ?>) strategy.get("c4ChannelApi");
+        assertEquals(false, strategy.containsKey("channelPlatform"));
+        assertEquals("fixture-platform", platform.get("account"));
+        assertEquals("false", platform.get("password"));
+        assertEquals(List.of("Merchant One", "Merchant Two"), platform.get("merchants"));
+        assertEquals(platform.get("merchants"), service.getRevenueConfig().get("c4ChannelMerchants"));
+        var visible = (Map<?, ?>) service.getRuntimeConfig(true).get("c4ChannelApi");
+        assertEquals("******", visible.get("password"));
+        assertEquals(false, visible.containsKey("merchants"));
+    }
+
+    @Test
+    void validatesC4ConfigBeforeWriting() {
+        var service = new CrawlerConfigService(null, null, null, null);
+        assertThrows(IllegalArgumentException.class, () -> service.updateRevenueConfig(Map.of("c4ChannelMerchants", List.of("one", " one "))));
+        assertThrows(IllegalArgumentException.class, () -> service.updateRuntimeConfig(Map.of("c4ChannelApi", Map.of("startDate", "2026-02-30"))));
+        assertThrows(IllegalArgumentException.class, () -> service.updateRuntimeConfig(Map.of("c4ChannelApi", Map.of("baseUrl", "https://another.example"))));
     }
 
     @Test

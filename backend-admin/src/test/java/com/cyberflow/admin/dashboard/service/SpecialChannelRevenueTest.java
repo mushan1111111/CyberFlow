@@ -45,6 +45,8 @@ class SpecialChannelRevenueTest {
         assertEquals(0L, groupB.get("site_count"));
         assertEquals(new BigDecimal("0.00"), groupA.get("original_amount"));
         assertEquals(new BigDecimal("120.00"), groupB.get("original_amount"));
+        assertEquals(4L, groupB.get("special_channel_orders"));
+        assertEquals(0L, groupA.get("special_channel_orders"));
         var person = ((List<Map<String, Object>>) after.get("personal_performance")).get(0);
         assertEquals(12L, person.get("site_count"));
         assertEquals(3L, person.get("batch_site_count"));
@@ -102,11 +104,17 @@ class SpecialChannelRevenueTest {
         assertEquals(new BigDecimal("60.00"), person.get("special_channel_amount"));
         assertEquals(new BigDecimal("160.00"), person.get("successful_amount"));
         assertEquals(new BigDecimal("110.00"), person.get("recovered_successful_amount"));
-        assertEquals(new BigDecimal("180.00"), person.get("regular_commission_base_rmb"));
-        assertEquals(new BigDecimal("5.40"), person.get("regular_commission_rmb"));
+        assertEquals(new BigDecimal("60.00"), person.get("regular_commission_base_rmb"));
+        assertEquals(new BigDecimal("1.80"), person.get("regular_commission_rmb"));
         assertEquals(new BigDecimal("0.80"), person.get("batch_site_commission_rmb"));
+        assertEquals(new BigDecimal("120.00"), person.get("special_channel_commission_base_rmb"));
+        assertEquals(new BigDecimal("3.60"), person.get("special_channel_commission_rmb"));
+        assertEquals(new BigDecimal("6.20"), person.get("total_member_commission_rmb"));
         var leader = ((List<Map<String, Object>>) result.get("leader_summary")).get(0);
-        assertEquals(new BigDecimal("110.00"), leader.get("recovered_commission_base_amount"));
+        assertEquals(new BigDecimal("50.00"), leader.get("recovered_commission_base_amount"));
+        assertEquals(new BigDecimal("60.00"), leader.get("recovered_special_commission_base_amount"));
+        assertEquals(new BigDecimal("2.00"), leader.get("leader_normal_commission_rmb"));
+        assertEquals(new BigDecimal("2.40"), leader.get("leader_special_channel_commission_rmb"));
         assertEquals(new BigDecimal("4.40"), leader.get("leader_commission_rmb"));
     }
 
@@ -136,13 +144,17 @@ class SpecialChannelRevenueTest {
         assertEquals(new BigDecimal("30.00"), mentor.get("synced_amount"));
         assertEquals(new BigDecimal("220.00"), mentor.get("successful_amount"));
         assertEquals(new BigDecimal("5"), mentor.get("successful_orders"));
-        assertEquals(new BigDecimal("6.60"), mentor.get("regular_commission_rmb"));
+        assertEquals(new BigDecimal("3.00"), mentor.get("regular_commission_rmb"));
+        assertEquals(new BigDecimal("3.60"), mentor.get("special_channel_commission_rmb"));
         var specialOnly = people.stream().filter(p -> p.get("real_name").equals("A-只有特殊通道")).findFirst().orElseThrow();
         assertEquals(new BigDecimal("60.00"), specialOnly.get("successful_amount"));
+        assertEquals(new BigDecimal("0.00"), specialOnly.get("regular_commission_rmb"));
         var leader = ((List<Map<String, Object>>) result.get("leader_summary")).get(0);
         assertEquals(new BigDecimal("280.00"), leader.get("original_amount"));
         assertEquals(new BigDecimal("220.00"), leader.get("leader_personal_amount"));
-        assertEquals(new BigDecimal("60.00"), leader.get("commission_base_amount"));
+        assertEquals(new BigDecimal("0.00"), leader.get("commission_base_amount"));
+        assertEquals(new BigDecimal("60.00"), leader.get("recovered_special_commission_base_amount"));
+        assertEquals(new BigDecimal("1.20"), leader.get("leader_special_channel_commission_rmb"));
         verify(mapper).specialChannelStats(eq("A"), isNull(), eq(List.of()), eq("2026-10-01"), eq("2026-10-31"));
     }
 
@@ -163,6 +175,31 @@ class SpecialChannelRevenueTest {
         assertFalse(shared.containsKey("successful_amount"));
         assertFalse(shared.containsKey("special_channel_amount"));
         assertFalse(shared.containsKey("special_channel_orders"));
+        assertFalse(shared.containsKey("special_channel_commission_base_rmb"));
+        assertFalse(shared.containsKey("special_channel_commission_rate"));
+        assertFalse(shared.containsKey("special_channel_commission_rmb"));
         verify(mapper).specialChannelStats(eq("A"), eq("A-本人,A-共享"), eq(List.of()), eq("2026-10-01"), eq("2026-10-31"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void specialChannelDoesNotPushNormalOrdersIntoHigherCommissionTier() {
+        var mapper = mock(RevenueMapper.class);
+        var config = mock(CrawlerConfigService.class);
+        var scopes = mock(DataScopeService.class);
+        when(scopes.current()).thenReturn(DataScope.all());
+        when(config.getRevenueConfig()).thenReturn(Map.of("departedEmployees", List.of(), "exchangeRate", 2,
+                "rateFactor", 0.5, "specialChannelOrderAmount", 1000));
+        when(mapper.adminOrderStats(any(), any(), any(), any(), any())).thenReturn(List.of(
+                Map.of("admin_name", "member", "user_group", "A", "original_amount", 29000)));
+        when(mapper.specialChannelStats(any(), any(), any(), any(), any())).thenReturn(List.of(
+                Map.of("admin_name", "member", "user_group", "A", "special_orders", 32)));
+        var result = new RevenueSummaryService(mapper, config, scopes, new ObjectMapper()).summarize("A", "2026-11-01", "2026-11-20");
+        var person = ((List<Map<String, Object>>) result.get("personal_performance")).get(0);
+        assertEquals(new BigDecimal("29000.00"), person.get("regular_commission_base_rmb"));
+        assertEquals(new BigDecimal("32000.00"), person.get("special_channel_commission_base_rmb"));
+        assertEquals(new BigDecimal("870.00"), person.get("regular_commission_rmb"));
+        assertEquals(new BigDecimal("1600.00"), person.get("special_channel_commission_rmb"));
+        assertEquals(new BigDecimal("2470.00"), person.get("total_member_commission_rmb"));
     }
 }

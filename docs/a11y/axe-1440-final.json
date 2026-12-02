@@ -1,0 +1,158 @@
+{
+  "capturedAt": "2026-10-26T23:37:23.019Z",
+  "width": 1440,
+  "results": [
+    {
+      "page": "login",
+      "route": "/login",
+      "width": 1440,
+      "violations": [],
+      "passes": 18,
+      "incomplete": 1
+    },
+    {
+      "page": "overview",
+      "route": "/dashboard/overview",
+      "width": 1440,
+      "violations": [],
+      "passes": 30,
+      "incomplete": 3
+    },
+    {
+      "page": "sites",
+      "route": "/dashboard/sites",
+      "width": 1440,
+      "violations": [],
+      "passes": 32,
+      "incomplete": 3
+    },
+    {
+      "page": "orders",
+      "route": "/dashboard/orders",
+      "width": 1440,
+      "violations": [],
+      "passes": 33,
+      "incomplete": 3
+    },
+    {
+      "page": "products",
+      "route": "/dashboard/products",
+      "width": 1440,
+      "violations": [],
+      "passes": 31,
+      "incomplete": 3
+    },
+    {
+      "page": "site-health",
+      "route": "/dashboard/site-health",
+      "width": 1440,
+      "violations": [],
+      "passes": 32,
+      "incomplete": 3
+    },
+    {
+      "page": "categories",
+      "route": "/categories",
+      "width": 1440,
+      "violations": [],
+      "passes": 29,
+      "incomplete": 3
+    },
+    {
+      "page": "sync",
+      "route": "/crawler/site",
+      "width": 1440,
+      "violations": [],
+      "passes": 24,
+      "incomplete": 3
+    },
+    {
+      "page": "revenue",
+      "route": "/crawler/revenue-config",
+      "width": 1440,
+      "violations": [],
+      "passes": 27,
+      "incomplete": 2
+    },
+    {
+      "page": "history",
+      "route": "/crawler/history",
+      "width": 1440,
+      "violations": [],
+      "passes": 33,
+      "incomplete": 3
+    },
+    {
+      "page": "schedule",
+      "route": "/crawler/schedule",
+      "width": 1440,
+      "violations": [],
+      "passes": 29,
+      "incomplete": 3
+    },
+    {
+      "page": "selector",
+      "route": "/crawler/selector-template",
+      "width": 1440,
+      "violations": [],
+      "passes": 31,
+      "incomplete": 3
+    },
+    {
+      "page": "site-config",
+      "route": "/crawler/site-config",
+      "width": 1440,
+      "violations": [],
+      "passes": 32,
+      "incomplete": 3
+    },
+    {
+      "page": "new-site",
+      "route": "/new-site",
+      "width": 1440,
+      "violations": [],
+      "passes": 32,
+      "incomplete": 3
+    },
+    {
+      "page": "users",
+      "route": "/system/user",
+      "width": 1440,
+      "violations": [],
+      "passes": 32,
+      "incomplete": 3
+    },
+    {
+      "page": "roles",
+      "route": "/system/role",
+      "width": 1440,
+      "violations": [],
+      "passes": 31,
+      "incomplete": 3
+    },
+    {
+      "page": "menu",
+      "route": "/system/menu",
+      "width": 1440,
+      "violations": [],
+      "passes": 27,
+      "incomplete": 3
+    },
+    {
+      "page": "notification",
+      "route": "/system/notification",
+      "width": 1440,
+      "violations": [],
+      "passes": 26,
+      "incomplete": 3
+    },
+    {
+      "page": "operation-log",
+      "route": "/system/log",
+      "width": 1440,
+      "violations": [],
+      "passes": 32,
+      "incomplete": 3
+    }
+  ]
+}

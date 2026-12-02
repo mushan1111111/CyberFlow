@@ -1,6 +1,7 @@
 package com.cyberflow.admin.dashboard.service;
 
 import com.cyberflow.admin.dashboard.mapper.SiteIndexingHistoryMapper;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.apache.ibatis.cursor.Cursor;
 import org.apache.poi.ss.usermodel.*;
@@ -20,6 +21,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class SiteIndexExportService {
     private static final int MAX_DATA_ROWS_PER_SHEET = 1_000_000;
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private static final List<Column> SITE_COLUMNS = List.of(
             new Column("站点域名", "site_domain", 28),
@@ -34,7 +36,7 @@ public class SiteIndexExportService {
             new Column("收录日期", "index_updated_at", 14),
             new Column("Sitemap 提交", "last_submitted_at", 20),
             new Column("主题", "theme_name", 20),
-            new Column("商品分类", "product_category", 20),
+            new Column("站点分类", "cat_names", 28),
             new Column("建站日期", "created_at", 20)
     );
     private static final List<Column> BUILDER_COLUMNS = List.of(
@@ -126,12 +128,36 @@ public class SiteIndexExportService {
     }
 
     private static Object exportValue(String dimension, String key, Map<String, Object> row) {
+        if ("site".equals(dimension) && "cat_names".equals(key)) {
+            String details = categoryText(row.get("cat_names"));
+            String fallback = categoryText(row.get("product_category"));
+            return !details.isEmpty() ? details : !fallback.isEmpty() ? fallback : "—";
+        }
         if ("site".equals(dimension) && ("index_count".equals(key) || "index_change".equals(key))
                 && row.get("index_updated_at") == null) return null;
         if ("site".equals(dimension) && "user_group".equals(key) && row.get(key) != null) {
             return row.get(key) + "组";
         }
         return row.get(key);
+    }
+
+    private static String categoryText(Object value) {
+        if (value == null) return "";
+        String raw = String.valueOf(value).trim();
+        try {
+            var node = value instanceof String ? JSON.readTree(raw) : JSON.valueToTree(value);
+            if (node == null || node.isNull()) return "";
+            if (node.isArray()) {
+                var labels = new java.util.ArrayList<String>();
+                for (var item : node) {
+                    if (!item.isNull() && !item.asText().isBlank()) labels.add(item.asText().trim());
+                }
+                return String.join("、", labels);
+            }
+            return node.asText().trim();
+        } catch (java.io.IOException ignored) {
+            return raw;
+        }
     }
 
     private static void writeCell(Cell cell, Object value) {

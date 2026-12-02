@@ -13,6 +13,28 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SharedDataFieldsTest {
     @Test
+    void customerIpRequiresItsOwnSharedFieldGrant() {
+        for (boolean granted : List.of(false,true)) {
+            var scope = new DataScope(false,false,"owner",List.of("shared"),
+                    granted ? Set.of("order.customer_ip") : Set.of("order.country"));
+            Map<String,Object> row = new LinkedHashMap<>(Map.of("customer_ip","2001:db8::1","customer_ip_country","US"));
+            SharedDataFields.retainOrderFields(row, scope);
+            assertEquals(granted, row.containsKey("customer_ip"));
+            assertEquals(!granted, row.containsKey("customer_ip_country"));
+        }
+    }
+    @Test
+    void maskedCardAndNetworkShareTheSameExplicitPermission() {
+        for (boolean granted : List.of(false, true)) {
+            var scope = new DataScope(false,false,"owner",List.of("shared"),
+                    granted ? Set.of("order.card_number") : Set.of("order.amount"));
+            Map<String,Object> row = new LinkedHashMap<>(Map.of("card_number","411111******1111","card_platform","VISA"));
+            SharedDataFields.retainOrderFields(row, scope);
+            assertEquals(granted, row.containsKey("card_number"));
+            assertEquals(granted, row.containsKey("card_platform"));
+        }
+    }
+    @Test
     void orderNumberGrantIncludesMerchantNumberAndHidesItWhenNotGranted() {
         for (boolean granted : List.of(false, true)) {
             var scope = new DataScope(false, false, "A-本人", List.of("A-成员"),

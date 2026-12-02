@@ -23,10 +23,14 @@ class SiteIndexExportServiceTest {
                         Map.entry("product_count", 10L),
                         Map.entry("admin_name", "张三"),
                         Map.entry("user_group", "A"),
+                        Map.entry("cat_names", "[\"服装/女装\",\" 配饰 \"]"),
+                        Map.entry("product_category", "旧分类"),
                         Map.entry("index_updated_at", LocalDate.of(2026, 9, 1))
                 ),
                 Map.<String, Object>ofEntries(
                         Map.entry("site_domain", "uncollected.test"),
+                        Map.entry("cat_names", "[]"),
+                        Map.entry("product_category", "旧分类"),
                         Map.entry("index_count", 0L),
                         Map.entry("index_change", 0L),
                         Map.entry("product_count", 5L)
@@ -40,6 +44,9 @@ class SiteIndexExportServiceTest {
             var sheet = workbook.getSheet("站点明细");
             assertEquals("站点域名", sheet.getRow(0).getCell(0).getStringCellValue());
             assertEquals("收录日期", sheet.getRow(0).getCell(9).getStringCellValue());
+            assertEquals("站点分类", sheet.getRow(0).getCell(12).getStringCellValue());
+            assertEquals("服装/女装、配饰", sheet.getRow(1).getCell(12).getStringCellValue());
+            assertEquals("旧分类", sheet.getRow(2).getCell(12).getStringCellValue());
             assertEquals(42, sheet.getRow(1).getCell(1).getNumericCellValue());
             assertEquals("A组", sheet.getRow(1).getCell(6).getStringCellValue());
             assertEquals("2026-09-01", sheet.getRow(1).getCell(9).getStringCellValue());

@@ -55,12 +55,17 @@ class RevenueInternGroupCommissionTest {
         assertEquals(new BigDecimal("30.00"), mentor.get("synced_amount"));
         assertEquals(new BigDecimal("230.00"), mentor.get("successful_amount"));
 
-        // Group side: intern's $30 remains in the commission base.
+        // Group side: intern's $30 remains in the group commission base.
         // Group total = 100 + 50 + 200 + 30 = 380; leader own = 100.
+        // The current algorithm prices special-channel revenue separately: the
+        // $30 special amount sits in the special base, so the ordinary base is
+        // 380 - 30(special) - 100(leader) = 250 and the special base is 30.
+        // Total leader commission is unchanged: (250 + 30) * 2% = 5.60.
         var leader = ((List<Map<String, Object>>) result.get("leader_summary")).get(0);
         assertEquals(new BigDecimal("380.00"), leader.get("original_amount"));
         assertEquals(new BigDecimal("100.00"), leader.get("leader_personal_amount"));
-        assertEquals(new BigDecimal("280.00"), leader.get("commission_base_amount"));
+        assertEquals(new BigDecimal("250.00"), leader.get("commission_base_amount"));
+        assertEquals(new BigDecimal("30.00"), leader.get("recovered_special_commission_base_amount"));
         assertEquals(new BigDecimal("5.60"), leader.get("leader_commission_rmb"));
         // This leader is not a mentor, so no intern amount is synchronized to them.
         assertEquals(new BigDecimal("0.00"), leader.get("synced_amount"));

@@ -1,0 +1,141 @@
+{
+  "capturedAt": "2026-10-26T17:30:32.372Z",
+  "base": "http://localhost:5173",
+  "viewport": {
+    "width": [
+      1440,
+      900,
+      640
+    ],
+    "height": 1000
+  },
+  "account": "admin",
+  "results": [
+    {
+      "page": "login",
+      "route": "/login",
+      "width": 1440,
+      "file": "login-1440.jpg",
+      "size": 52895
+    },
+    {
+      "page": "login",
+      "route": "/login",
+      "width": 900,
+      "file": "login-900.jpg",
+      "size": 40426
+    },
+    {
+      "page": "login",
+      "route": "/login",
+      "width": 640,
+      "file": "login-640.jpg",
+      "size": 19734
+    },
+    {
+      "page": "overview",
+      "route": "/dashboard/overview",
+      "width": 1440,
+      "file": "overview-1440.jpg",
+      "size": 90901
+    },
+    {
+      "page": "overview",
+      "route": "/dashboard/overview",
+      "width": 900,
+      "file": "overview-900.jpg",
+      "size": 77240
+    },
+    {
+      "page": "overview",
+      "route": "/dashboard/overview",
+      "width": 640,
+      "file": "overview-640.jpg",
+      "size": 50756
+    },
+    {
+      "page": "sites",
+      "route": "/dashboard/sites",
+      "width": 1440,
+      "file": "sites-1440.jpg",
+      "size": 108650
+    },
+    {
+      "page": "sites",
+      "route": "/dashboard/sites",
+      "width": 900,
+      "file": "sites-900.jpg",
+      "size": 62035
+    },
+    {
+      "page": "sites",
+      "route": "/dashboard/sites",
+      "width": 640,
+      "file": "sites-640.jpg",
+      "size": 52254
+    },
+    {
+      "page": "orders",
+      "route": "/dashboard/orders",
+      "width": 1440,
+      "file": "orders-1440.jpg",
+      "size": 107930
+    },
+    {
+      "page": "orders",
+      "route": "/dashboard/orders",
+      "width": 900,
+      "file": "orders-900.jpg",
+      "size": 64844
+    },
+    {
+      "page": "orders",
+      "route": "/dashboard/orders",
+      "width": 640,
+      "file": "orders-640.jpg",
+      "size": 47833
+    },
+    {
+      "page": "products",
+      "route": "/dashboard/products",
+      "width": 1440,
+      "file": "products-1440.jpg",
+      "size": 108428
+    },
+    {
+      "page": "products",
+      "route": "/dashboard/products",
+      "width": 900,
+      "file": "products-900.jpg",
+      "size": 70467
+    },
+    {
+      "page": "products",
+      "route": "/dashboard/products",
+      "width": 640,
+      "file": "products-640.jpg",
+      "size": 50494
+    },
+    {
+      "page": "users",
+      "route": "/system/user",
+      "width": 1440,
+      "file": "users-1440.jpg",
+      "size": 57889
+    },
+    {
+      "page": "users",
+      "route": "/system/user",
+      "width": 900,
+      "file": "users-900.jpg",
+      "size": 42306
+    },
+    {
+      "page": "users",
+      "route": "/system/user",
+      "width": 640,
+      "file": "users-640.jpg",
+      "size": 29152
+    }
+  ]
+}

@@ -23,7 +23,7 @@
         <div><span>当前汇率</span><strong>{{ number(form.exchangeRate, 4) }}</strong></div>
         <div><span>折算系数</span><strong>{{ percent(form.rateFactor) }}</strong></div>
         <div><span>组长提成</span><strong class="fixed-rule">固定 2%</strong></div>
-        <div><span>普通提成阶梯</span><strong class="fixed-rule">3% / 5% / 8%</strong><small>≤3万 / ≤8万 / &gt;8万</small></div>
+        <div><span>普通与特殊通道提成阶梯</span><strong class="fixed-rule">3% / 5% / 8%</strong><small>各自计档：≤3万 / ≤8万 / &gt;8万</small></div>
         <div><span>批量站点提成</span><strong class="fixed-rule">2% / 4% / 6%</strong><small>&lt;5万 / 5–15万 / &gt;15万</small></div>
       </div>
 
@@ -37,6 +37,17 @@
       </el-form>
     </DataPanel>
 
+    <DataPanel v-if="isAdmin" class="config-section" title="C4PartyPay 通道同步商户">
+      <el-form :model="form" label-width="150px" class="config-form">
+        <el-form-item label="平台商户名称">
+          <el-select v-model="form.c4ChannelMerchants" :disabled="!canEditConfig" multiple filterable allow-create default-first-option placeholder="输入平台商户名称后按 Enter" class="full-width">
+            <el-option v-for="merchant in form.c4ChannelMerchants" :key="merchant" :label="merchant" :value="merchant" />
+          </el-select>
+          <div class="help-text">按平台商户名称精确匹配，只保留名单中的订单通道。名单为空时跳过 C4PartyPay，不影响正常订单同步。</div>
+        </el-form-item>
+      </el-form>
+    </DataPanel>
+
     <DataPanel class="config-section" title="特殊通道结算与组别排除">
       <el-form :model="form" label-width="150px" class="config-form">
         <el-form-item label="排除组别">
@@ -45,11 +56,18 @@
           </el-select>
           <div class="help-text">精确匹配组名。排除组别的订单、站点与特殊通道金额不参与列表、导出及统计；原始数据保留，移除排除项后恢复展示。AB 与 A、B 是不同组。</div>
         </el-form-item>
+        <el-form-item v-if="isAdmin" label="特殊通道入账方式">
+          <el-select v-model="form.specialChannelSource" :disabled="!canEditConfig" class="full-width">
+            <el-option label="Excel 上传" value="EXCEL" />
+            <el-option label="自动统计" value="AUTO" />
+          </el-select>
+          <div class="help-text">每次只使用选中的来源入账。切换后按所选来源重新计算历史报表，另一来源的数据保留。</div>
+        </el-form-item>
         <el-form-item v-if="isAdmin" label="特殊通道">
-          <el-select v-model="form.specialChannels" :disabled="!canEditConfig" multiple filterable allow-create default-first-option placeholder="选择通道或输入完整名称" class="full-width">
+          <el-select v-model="form.specialChannels" :disabled="!canEditConfig" multiple filterable allow-create default-first-option placeholder="选择要统计的同步通道" class="full-width">
             <el-option v-for="channel in channelOptions" :key="channel" :label="channel" :value="channel" />
           </el-select>
-          <div class="help-text">与订单的 paymentChannel 精确匹配。命中后按去重订单数计价，支付成功和失败订单均计入；同一去重订单不重复计入普通成交金额。</div>
+          <div class="help-text">配置通道用于显示同步的有效去重订单。自动模式使用这些订单入账；Excel 模式仅使用上传记录入账。每笔金额、结算方式和提成规则共用。</div>
         </el-form-item>
         <el-form-item label="每笔订单金额">
           <el-input-number v-model="form.specialChannelOrderAmount" :disabled="!canEditConfig" :min="0" :max="1000000" :precision="2" :step="10" />
@@ -61,7 +79,7 @@
             <el-option label="回款后计入" value="AFTER_RECOVERY" />
           </el-select>
           <div class="help-text">特殊通道成功金额 = 去重订单数 × {{ number(form.specialChannelOrderAmount) }} 美元。</div>
-          <div class="help-text">{{ form.specialChannelSettlementMode === 'AFTER_RECOVERY' ? '回款后成功金额 = 普通成功金额 × 回款系数 + 特殊通道成功金额' : '回款后成功金额 =（普通成功金额 + 特殊通道成功金额）× 回款系数' }}。按回款后金额换算人民币并计算提成，实习生同步和组长提成采用同一规则。</div>
+          <div class="help-text">{{ form.specialChannelSettlementMode === 'AFTER_RECOVERY' ? '回款后成功金额 = 正常通道成功金额 × 回款系数 + 特殊通道成功金额' : '回款后成功金额 =（正常通道成功金额 + 特殊通道成功金额）× 回款系数' }}。特殊通道换算为人民币后独立计算提成，不进入普通或批量提成基数；组长的小组提成也按通道分开。</div>
         </el-form-item>
       </el-form>
     </DataPanel>
@@ -116,7 +134,7 @@ const teacherMapText = ref('{}')
 const userMergeMapText = ref('{}')
 const departedEmployees = ref([])
 const savedSnapshot = ref('')
-const form = reactive({ exchangeRate: 6.73, rateFactor: 0.42, excludedUserGroups: ['AB', 'C', 'D'], specialChannelOrderAmount: 30, specialChannels: [], specialChannelSettlementMode: 'BEFORE_RECOVERY' })
+const form = reactive({ exchangeRate: 6.73, rateFactor: 0.42, excludedUserGroups: ['AB', 'C', 'D'], specialChannelOrderAmount: 30, specialChannels: [], specialChannelSource: 'EXCEL', specialChannelSettlementMode: 'BEFORE_RECOVERY', c4ChannelMerchants: [] })
 const hasChanges = computed(() => savedSnapshot.value !== snapshot())
 
 function snapshot() {
@@ -142,6 +160,8 @@ async function loadConfig() {
   form.excludedUserGroups = response.data?.excludedUserGroups || ['AB', 'C', 'D']
   form.specialChannelOrderAmount = Number(response.data?.specialChannelOrderAmount ?? 30)
   form.specialChannels = response.data?.specialChannels || []
+  form.specialChannelSource = response.data?.specialChannelSource || 'EXCEL'
+  form.c4ChannelMerchants = isAdmin.value ? response.data?.c4ChannelMerchants || [] : []
   try { availableChannels.value = isAdmin.value ? (await getRevenueChannels()).data || [] : [] } catch { availableChannels.value = [] }
   form.specialChannelSettlementMode = response.data?.specialChannelSettlementMode || 'BEFORE_RECOVERY'
   leaderConfigText.value = JSON.stringify(response.data?.leaderConfig || {}, null, 2)
@@ -179,6 +199,7 @@ function parseObject(text, label) {
 }
 
 function buildPayload() {
+  if (!['EXCEL', 'AUTO'].includes(form.specialChannelSource)) throw new Error('请选择有效的特殊通道入账方式')
   if (form.specialChannelOrderAmount === null || form.specialChannelOrderAmount === undefined
       || !Number.isFinite(Number(form.specialChannelOrderAmount)) || Number(form.specialChannelOrderAmount) < 0
       || Number(form.specialChannelOrderAmount) > 1000000
@@ -192,6 +213,9 @@ function buildPayload() {
   const specialChannels = form.specialChannels.map(channel => channel.trim())
   if (specialChannels.length > 100 || specialChannels.some(channel => !channel || channel.length > 100)
       || new Set(specialChannels).size !== specialChannels.length) throw new Error('特殊通道不能为空、重复或超过 100 字符')
+  const c4ChannelMerchants = form.c4ChannelMerchants.map(merchant => merchant.trim())
+  if (c4ChannelMerchants.length > 100 || c4ChannelMerchants.some(merchant => !merchant || merchant.length > 100 || /\p{Cc}/u.test(merchant))
+      || new Set(c4ChannelMerchants).size !== c4ChannelMerchants.length) throw new Error('C4PartyPay 商户最多 100 个，名称不能为空、重复、包含控制字符或超过 100 字符')
   const numeric = [form.exchangeRate, form.rateFactor]
   if (numeric.some(value => !Number.isFinite(Number(value)) || Number(value) < 0)
       || Number(form.exchangeRate) <= 0
@@ -207,7 +231,7 @@ function buildPayload() {
     exchangeRate: Number(form.exchangeRate),
     rateFactor: Number(form.rateFactor),
     excludedUserGroups,
-    ...(isAdmin.value ? { specialChannels } : {}),
+    ...(isAdmin.value ? { specialChannels, specialChannelSource: form.specialChannelSource, c4ChannelMerchants } : {}),
     specialChannelOrderAmount: Number(form.specialChannelOrderAmount),
     specialChannelSettlementMode: form.specialChannelSettlementMode,
     leaderConfig: parseObject(leaderConfigText.value, '组长配置'),

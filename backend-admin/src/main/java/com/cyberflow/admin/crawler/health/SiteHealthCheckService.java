@@ -37,7 +37,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.LongAdder;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -49,11 +49,13 @@ import java.util.stream.Collectors;
 public class SiteHealthCheckService {
 
     private static final Pattern IMAGE_URL = Pattern.compile(
-            "src=[\\\"'](https?://[^\\\"']+/wp-content/uploads/[^\\\"']+\\.(?:png|jpg|jpeg|webp))(?:\\?[^\\\"']*)?[\\\"']",
+            "\\s+src\\s*=\\s*[\"'](https?://[^\"']+/wp-content/uploads/[^\"']+\\.(?:png|jpg|jpeg|webp)(?:\\?[^\"']*)?)[\"']",
             Pattern.CASE_INSENSITIVE);
     private static final List<String> FATAL_TEXT = List.of(
             "error establishing a database connection", "站点发生了关键错误",
             "there has been a critical error", "internal server error", "published_database_error");
+    private static final Pattern ERROR_HEADING = Pattern.compile(
+            "<(title|h[1-3])\\b[^>]*>(.*?)</\\1\\s*>", Pattern.DOTALL);
     private static final DateTimeFormatter REPORT_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final SiteHealthMapper mapper;
@@ -62,6 +64,7 @@ public class SiteHealthCheckService {
     private final SysNotificationService notificationService;
     private final TaskExecutor taskExecutor;
     private final DataScopeService dataScopeService;
+    private final SiteQualityRunner siteQuality;
 
     public synchronized Map<String, Object> trigger() {
         if (taskHistoryService.hasActiveTask("site_health", null)) {
@@ -78,6 +81,15 @@ public class SiteHealthCheckService {
         taskHistoryService.save(history);
         taskExecutor.execute(() -> run(taskId));
         return Map.of("task_id", taskId, "status", "Site health check started");
+    }
+
+    public Map<String, Object> taskStatus(String taskId) {
+        TaskHistory task = taskHistoryService.getByTaskId(taskId);
+        if (task == null || !"site_health".equals(task.getType())) {
+            throw new IllegalArgumentException("站点健康检查任务不存在");
+        }
+        return Map.of("status", task.getStatus(), "message",
+                java.util.Objects.toString(task.getProgressMessage(), ""));
     }
 
     public Map<String, Object> page(int page, int size, String status, String reason, String userGroup,
@@ -117,7 +129,7 @@ public class SiteHealthCheckService {
     private static String normalizeStatus(String status) {
         String normalized = status == null ? null : status.trim().toUpperCase(Locale.ROOT);
         if (normalized != null && !normalized.isEmpty()
-                && !Set.of("HEALTHY", "UNHEALTHY").contains(normalized)) {
+                && !Set.of("HEALTHY", "UNHEALTHY", "REVIEW").contains(normalized)) {
             throw new IllegalArgumentException("不支持的站点健康状态");
         }
         return trimToNull(normalized);
@@ -143,28 +155,45 @@ public class SiteHealthCheckService {
             Map<String, List<Target>> groups = targets.stream().collect(Collectors.groupingBy(
                     target -> target.serverIp().isBlank() ? "unknown:" + target.domain() : target.serverIp(),
                     LinkedHashMap::new, Collectors.toList()));
-            AtomicInteger completed = new AtomicInteger();
+            BatchProgress progress = new BatchProgress(taskId, targets.size());
+            LongAdder retries = new LongAdder();
+            LongAdder probeMillis = new LongAdder();
             List<CheckResult> results = java.util.Collections.synchronizedList(new ArrayList<>());
             int parallelism = Math.max(1, Math.min(strategy.maxParallelServers(), groups.size()));
+            HttpClient client = HttpClient.newBuilder()
+                    .connectTimeout(Duration.ofSeconds(strategy.connectTimeoutSeconds()))
+                    .followRedirects(HttpClient.Redirect.ALWAYS).build();
             ExecutorService pool = Executors.newFixedThreadPool(parallelism);
+            SiteQualityRunner.Run qualityRun = siteQuality.begin(taskId);
             try {
                 List<CompletableFuture<Void>> futures = groups.values().stream().map(serverTargets ->
-                        CompletableFuture.runAsync(() -> checkServer(taskId, serverTargets, strategy,
-                                targets.size(), completed, results), pool)).toList();
+                        CompletableFuture.runAsync(() -> checkServer(client, taskId, serverTargets, strategy,
+                                progress, retries, probeMillis, results, qualityRun), pool)).toList();
                 CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new)).join();
             } finally {
                 pool.shutdownNow();
             }
 
             results.sort(Comparator.comparing(CheckResult::healthy).thenComparing(CheckResult::domain));
-            long unhealthy = results.stream().filter(result -> !result.healthy()).count();
-            long newFailures = results.stream().filter(result -> !result.healthy()
+            long unhealthy = results.stream().filter(CheckResult::unhealthy).count();
+            long review = results.stream().filter(result -> result.state() == CheckState.REVIEW).count();
+            long newFailures = results.stream().filter(result -> result.unhealthy()
                     && !"UNHEALTHY".equals(previous.get(result.domain()))).count();
             long recovered = results.stream().filter(CheckResult::healthy)
                     .filter(result -> "UNHEALTHY".equals(previous.get(result.domain()))).count();
+            Map<String, Long> failuresByReason = results.stream().filter(result -> !result.healthy())
+                    .collect(Collectors.groupingBy(CheckResult::reason, java.util.TreeMap::new, Collectors.counting()));
+            taskHistoryService.appendLog(taskId, String.format(
+                    "检查统计：完成 %d/%d，批次耗时 %dms，探测累计耗时 %dms，重试 %d 次，异常及待复核原因 %s%n",
+                    results.size(), targets.size(), System.currentTimeMillis() - started,
+                    probeMillis.sum(), retries.sum(), failuresByReason));
             sendSummary(results, newFailures, recovered, System.currentTimeMillis() - started, strategy);
+            if (qualityRun != null) {
+                try { qualityRun.finish(); }
+                catch (RuntimeException e) { log.warn("Unable to finish site quality analysis for {}", taskId, e); }
+            }
             taskHistoryService.succeed(taskId, results.size(), System.currentTimeMillis() - started,
-                    "检查完成：正常 " + (results.size() - unhealthy) + "，异常 " + unhealthy);
+                    "检查完成：正常 " + (results.size() - unhealthy - review) + "，异常 " + unhealthy + "，待复核 " + review);
         } catch (Exception e) {
             log.error("Site health check failed: taskId={}", taskId, e);
             try { taskHistoryService.appendLog(taskId, "任务异常：" + safeMessage(e) + "\n"); }
@@ -173,99 +202,169 @@ public class SiteHealthCheckService {
         }
     }
 
-    private void checkServer(String taskId, List<Target> targets, Strategy strategy, int total,
-                             AtomicInteger completed, List<CheckResult> results) {
-        HttpClient client = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(strategy.connectTimeoutSeconds()))
-                .followRedirects(HttpClient.Redirect.ALWAYS).build();
+    private void checkServer(HttpClient client, String taskId, List<Target> targets, Strategy strategy,
+                             BatchProgress progress, LongAdder retries, LongAdder probeMillis,
+                             List<CheckResult> results, SiteQualityRunner.Run qualityRun) {
         for (int index = 0; index < targets.size(); index++) {
             Target target = targets.get(index);
-            CheckResult result = checkWithRetry(client, target, strategy)
+            SiteQualityProbe probe = qualityRun != null && qualityRun.includes(target) ? new SiteQualityProbe() : null;
+            CheckResult result = checkWithRetry(client, target, strategy, retries, probeMillis, probe)
                     .withContext(target.adminName(), target.serverName());
             results.add(result);
-            mapper.upsert(result.domain(), result.healthy() ? "HEALTHY" : "UNHEALTHY", result.reason(),
+            mapper.upsert(result.domain(), result.state().name(), result.reason(),
                     result.httpStatus(), truncate(result.finalUrl(), 1000), target.serverName(), target.serverIp(),
                     target.adminName(), target.userGroup(), result.latencyMs(), LocalDateTime.now());
-            taskHistoryService.appendLog(taskId, String.format("[%s] %s status=%s reason=%s latency=%dms%n",
+            taskHistoryService.appendLog(taskId, String.format("[%s] %s state=%s http=%s reason=%s latency=%dms%n",
                     target.serverIp().isBlank() ? "未知服务器" : target.serverIp(), result.domain(),
-                    result.httpStatus() == null ? "Error" : result.httpStatus(), result.reason(), result.latencyMs()));
-            int done = completed.incrementAndGet();
-            taskHistoryService.progress(taskId, Math.min(99, done * 100 / total),
-                    "已检查 " + done + "/" + total + " 个站点");
+                    result.state(), result.httpStatus() == null ? "-" : result.httpStatus(),
+                    result.reason(), result.latencyMs()));
+            progress.siteCompleted();
+            if (probe != null) {
+                try { qualityRun.inspect(target, probe.homepage, result.reason()); }
+                catch (RuntimeException e) { log.warn("Unable to analyze site quality for {} in {}", target.siteId(), taskId, e); }
+            }
             if (index + 1 < targets.size() && strategy.sameServerDelayMillis() > 0) {
                 sleep(strategy.sameServerDelayMillis());
             }
         }
     }
 
-    private CheckResult checkWithRetry(HttpClient client, Target target, Strategy strategy) {
+    private final class BatchProgress {
+        private final String taskId;
+        private final int total;
+        private int completed;
+        private long lastUpdate;
+
+        private BatchProgress(String taskId, int total) {
+            this.taskId = taskId;
+            this.total = total;
+            this.lastUpdate = System.nanoTime();
+        }
+
+        private synchronized void siteCompleted() {
+            completed++;
+            long now = System.nanoTime();
+            if (completed < total && now - lastUpdate < Duration.ofSeconds(1).toNanos()) return;
+            taskHistoryService.progress(taskId, (int) Math.min(99, completed * 100L / total),
+                    "已检查 " + completed + "/" + total + " 个站点");
+            lastUpdate = now;
+        }
+    }
+
+    private CheckResult checkWithRetry(HttpClient client, Target target, Strategy strategy,
+                                       LongAdder retries, LongAdder probeMillis, SiteQualityProbe probe) {
         CheckResult result = null;
         for (int attempt = 1; attempt <= strategy.maxRetries(); attempt++) {
-            result = executeCheck(client, target.domain(), strategy);
-            if (result.healthy() || result.reason().contains("图片缺失")) return result;
+            if (attempt > 1) retries.increment();
+            long attemptStarted = System.nanoTime();
+            result = executeCheck(client, target.domain(), strategy, probe);
+            probeMillis.add(elapsedMillis(attemptStarted));
+            if (result.healthy() || result.hasSuccessfulResponseToReview()) return result;
             if (attempt < strategy.maxRetries()) sleep(strategy.retryDelayMillis());
         }
         return result;
     }
 
-    private CheckResult executeCheck(HttpClient client, String domain, Strategy strategy) {
+    CheckResult executeCheck(HttpClient client, String domain, Strategy strategy) {
+        return executeCheck(client, domain, strategy, null);
+    }
+
+    CheckResult executeCheck(HttpClient client, String domain, Strategy strategy, SiteQualityProbe probe) {
         long started = System.nanoTime();
         String clean = normalizeDomain(domain);
         List<String> candidates = clean.startsWith("www.")
                 ? List.of("https://" + clean)
-                : List.of("https://www." + clean, "https://" + clean);
-        CheckResult last = null;
+                : List.of("https://" + clean, "https://www." + clean);
+        CheckResult preferred = null;
+        SiteQualityProbe candidate = probe == null ? null : new SiteQualityProbe();
         for (String url : candidates) {
-            try {
-                HttpRequest request = request(url, strategy.requestTimeoutSeconds());
-                HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-                long latency = elapsedMillis(started);
-                int status = response.statusCode();
-                String body = response.body() == null ? "" : response.body();
-                String lower = body.toLowerCase(Locale.ROOT);
-                if (status == 403) {
-                    if (lower.contains("suspected phishing")) return ok(clean, status, response.uri(), latency);
-                    String reason = lower.contains("suspected misleading website") || lower.contains("misrepresenting itself")
-                            ? "遭 Cloudflare 拦截：疑似误导/仿冒品牌网站"
-                            : lower.contains("cloudflare") && (lower.contains("captcha") || lower.contains("challenge-platform"))
-                            ? "遭 Cloudflare 拦截：触发验证码/五秒盾" : "异常响应(403 Forbidden/服务器拒绝访问)";
-                    return fail(clean, status, response.uri(), reason, latency);
-                }
-                if (status >= 200 && status < 400) {
-                    for (String keyword : FATAL_TEXT) {
-                        if (lower.contains(keyword)) return fail(clean, status, response.uri(), keyword, latency);
-                    }
-                    if (body.trim().length() < strategy.minimumBodyLength()) {
-                        return fail(clean, status, response.uri(), "站点停止运行", latency);
-                    }
-                    Matcher matcher = IMAGE_URL.matcher(body);
-                    Set<String> images = new LinkedHashSet<>();
-                    while (matcher.find() && images.size() < 8) images.add(matcher.group(1));
-                    for (String image : images) {
-                        try {
-                            HttpResponse<Void> imageResponse = client.send(request(image, 5), HttpResponse.BodyHandlers.discarding());
-                            if (imageResponse.statusCode() >= 400) {
-                                return fail(clean, status, response.uri(), imageReason(image), latency);
-                            }
-                        } catch (Exception e) {
-                            return fail(clean, status, response.uri(), imageReason(image), latency);
-                        }
-                    }
-                    return ok(clean, status, response.uri(), latency);
-                }
-                return fail(clean, status, response.uri(), "异常响应(" + status + ")", latency);
-            } catch (Exception e) {
-                String reason = classify(e);
-                last = fail(clean, null, URI.create(url), reason, elapsedMillis(started));
-                if (!isTransportFailure(e)) return last;
+            if (candidate != null) candidate.homepage = null;
+            CheckResult result = checkUrl(client, clean, url, strategy, started, candidate);
+            if (result.healthy() || result.hasSuccessfulResponseToReview()) {
+                if (probe != null) probe.homepage = candidate.homepage;
+                return result;
+            }
+            if (preferred == null || (preferred.httpStatus() == null && result.httpStatus() != null)) {
+                preferred = result;
+                if (probe != null) probe.homepage = candidate.homepage;
             }
         }
-        return last == null ? fail(clean, null, null, "请求错误", elapsedMillis(started)) : last;
+        return preferred;
+    }
+
+    private CheckResult checkUrl(HttpClient client, String domain, String url, Strategy strategy, long started,
+                                 SiteQualityProbe probe) {
+        try {
+            HttpRequest request = request(url, strategy.requestTimeoutSeconds());
+            LongAdder bytes = probe == null ? null : new LongAdder();
+            HttpResponse<String> response = client.send(request,
+                    bytes == null ? HttpResponse.BodyHandlers.ofString() : SiteQualityProbe.countBytes(bytes));
+            long latency = elapsedMillis(started);
+            int status = response.statusCode();
+            String body = response.body() == null ? "" : response.body();
+            if (probe != null) {
+                long byteCount = bytes.sum();
+                probe.homepage = new SiteQuality.Homepage(response.uri(), status, response.headers(), byteCount,
+                        byteCount > SiteQuality.MAX_HTML_BYTES ? "" : body);
+            }
+            String lower = body.toLowerCase(Locale.ROOT);
+            if ("challenge".equalsIgnoreCase(response.headers().firstValue("cf-mitigated").orElse(""))
+                    || (lower.contains("/cdn-cgi/challenge-platform/") && lower.contains("<title>just a moment"))) {
+                return review(domain, status, response.uri(), "探测请求遇到 Cloudflare 验证", latency);
+            }
+            if (status == 403 && (lower.contains("suspected phishing") || lower.contains("suspected misleading website")
+                    || lower.contains("misrepresenting itself"))) {
+                return fail(domain, status, response.uri(), "访问被拦截：页面显示安全警告", latency);
+            }
+            if (status == 401 || status == 403 || status == 429) {
+                return review(domain, status, response.uri(), "探测请求受限（HTTP " + status + "）", latency);
+            }
+            if (status >= 200 && status < 300) {
+                Matcher headings = ERROR_HEADING.matcher(lower);
+                while (headings.find()) {
+                    String heading = headings.group(2).replaceAll("<[^>]*>", "").strip();
+                    for (String keyword : FATAL_TEXT) {
+                        if (heading.equals(keyword) || heading.startsWith(keyword + " ")
+                                || heading.startsWith(keyword + "。") || heading.startsWith(keyword + ".")) {
+                            return fail(domain, status, response.uri(), keyword, latency);
+                        }
+                    }
+                }
+                if (body.isBlank() || body.trim().length() < strategy.minimumBodyLength()) {
+                    return review(domain, status, response.uri(), "首页响应内容过短", latency);
+                }
+                Matcher matcher = IMAGE_URL.matcher(body);
+                Set<String> images = new LinkedHashSet<>();
+                while (matcher.find() && images.size() < 8) images.add(matcher.group(1).replace("&amp;", "&"));
+                for (String image : images) {
+                    try {
+                        HttpResponse<Void> imageResponse = client.send(request(image, 5), HttpResponse.BodyHandlers.discarding());
+                        if (imageResponse.statusCode() >= 400) {
+                            return review(domain, status, response.uri(),
+                                    imageReason(image) + "（HTTP " + imageResponse.statusCode() + "）", elapsedMillis(started));
+                        }
+                    } catch (java.io.IOException | IllegalArgumentException e) {
+                        return review(domain, status, response.uri(), imageReason(image), elapsedMillis(started));
+                    }
+                }
+                return ok(domain, status, response.uri(), elapsedMillis(started));
+            }
+            if (status >= 300 && status < 400) {
+                return review(domain, status, response.uri(), "首页跳转未完成（HTTP " + status + "）", latency);
+            }
+            return fail(domain, status, response.uri(), "异常响应(" + status + ")", latency);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("站点检查已中断", e);
+        } catch (java.io.IOException e) {
+            return review(domain, null, URI.create(url), classify(e), elapsedMillis(started));
+        }
     }
 
     private void sendSummary(List<CheckResult> results, long newFailures, long recovered,
                              long durationMillis, Strategy strategy) {
-        List<CheckResult> failures = results.stream().filter(result -> !result.healthy()).toList();
+        List<CheckResult> failures = results.stream().filter(CheckResult::unhealthy).toList();
+        long review = results.stream().filter(result -> result.state() == CheckState.REVIEW).count();
         if (failures.isEmpty() && recovered == 0 && !strategy.notifyEveryRun()) return;
         Map<String, List<CheckResult>> failuresByEmployee = failures.stream().collect(Collectors.groupingBy(
                 result -> result.adminName().isBlank() ? "未分配员工" : result.adminName(),
@@ -273,8 +372,9 @@ public class SiteHealthCheckService {
         StringBuilder content = new StringBuilder()
                 .append(failures.isEmpty() ? "站点健康检查完成\n" : "员工站点异常告警\n")
                 .append("总站点：").append(results.size()).append("\n")
-                .append("正常：").append(results.size() - failures.size()).append("\n")
+                .append("正常：").append(results.size() - failures.size() - review).append("\n")
                 .append("异常：").append(failures.size()).append("\n")
+                .append("待复核：").append(review).append("\n")
                 .append("涉及员工：").append(failuresByEmployee.size()).append("\n")
                 .append("新增异常：").append(newFailures).append("\n")
                 .append("本轮恢复：").append(recovered).append("\n")
@@ -338,15 +438,6 @@ public class SiteHealthCheckService {
         return domain;
     }
 
-    private static boolean isTransportFailure(Exception error) {
-        Throwable current = error;
-        while (current != null) {
-            if (current instanceof ConnectException || current instanceof UnknownHostException || current instanceof HttpTimeoutException) return true;
-            current = current.getCause();
-        }
-        return false;
-    }
-
     private static String classify(Exception error) {
         Throwable current = error;
         while (current != null) {
@@ -363,17 +454,21 @@ public class SiteHealthCheckService {
         try { path = URI.create(url).getPath(); }
         catch (IllegalArgumentException ignored) { path = url; }
         String name = path.replaceAll(".*/", "").replaceFirst("\\?.*$", "").toLowerCase(Locale.ROOT);
-        if (name.matches("banner(?:-\\d+)?\\.(?:png|jpg|jpeg|webp)")) return "站点 Banner 图片缺失";
-        if (name.matches("logo(?:-\\d+)?\\.(?:png|jpg|jpeg|webp)")) return "站点 Logo 图片缺失";
-        return "站点商品图片缺失";
+        if (name.matches("banner(?:-\\d+)?\\.(?:png|jpg|jpeg|webp)")) return "站点 Banner 图片探测失败";
+        if (name.matches("logo(?:-\\d+)?\\.(?:png|jpg|jpeg|webp)")) return "站点 Logo 图片探测失败";
+        return "站点图片探测失败";
     }
 
     private static CheckResult ok(String domain, int status, URI uri, long latency) {
-        return new CheckResult(domain, true, "正常", status, uri == null ? null : uri.toString(), latency, "", "");
+        return new CheckResult(domain, CheckState.HEALTHY, "正常", status, uri.toString(), latency, "", "");
     }
 
     private static CheckResult fail(String domain, Integer status, URI uri, String reason, long latency) {
-        return new CheckResult(domain, false, reason, status, uri == null ? null : uri.toString(), latency, "", "");
+        return new CheckResult(domain, CheckState.UNHEALTHY, reason, status, uri.toString(), latency, "", "");
+    }
+
+    private static CheckResult review(String domain, Integer status, URI uri, String reason, long latency) {
+        return new CheckResult(domain, CheckState.REVIEW, reason, status, uri.toString(), latency, "", "");
     }
 
     private static long elapsedMillis(long startedNanos) { return (System.nanoTime() - startedNanos) / 1_000_000; }
@@ -391,23 +486,34 @@ public class SiteHealthCheckService {
         catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IllegalStateException("站点检查已中断", e); }
     }
 
-    record CheckResult(String domain, boolean healthy, String reason, Integer httpStatus, String finalUrl,
+    enum CheckState { HEALTHY, UNHEALTHY, REVIEW }
+
+    record CheckResult(String domain, CheckState state, String reason, Integer httpStatus, String finalUrl,
                        long latencyMs, String adminName, String serverName) {
+        boolean healthy() { return state == CheckState.HEALTHY; }
+        boolean unhealthy() { return state == CheckState.UNHEALTHY; }
+        boolean hasSuccessfulResponseToReview() {
+            return state == CheckState.REVIEW && httpStatus != null && httpStatus >= 200 && httpStatus < 300;
+        }
+
         CheckResult withContext(String owner, String server) {
-            return new CheckResult(domain, healthy, reason, httpStatus, finalUrl, latencyMs,
+            return new CheckResult(domain, state, reason, httpStatus, finalUrl, latencyMs,
                     owner == null ? "" : owner, server == null ? "" : server);
         }
     }
 
     record Target(String domain, String serverName, String serverIp, String adminName, String userGroup,
-                  LocalDateTime createdAt) {
+                  LocalDateTime createdAt, Long siteId, String assetDomain, boolean indexRequested) {
         static Target from(Map<String, Object> row) {
             Object rawCreated = row.containsKey("created_at") ? row.get("created_at") : row.get("createdAt");
             LocalDateTime created = rawCreated instanceof LocalDateTime value ? value
                     : rawCreated instanceof java.sql.Timestamp value ? value.toLocalDateTime() : null;
+            Object rawDomain = row.containsKey("site_domain") ? row.get("site_domain") : row.get("siteDomain");
             return new Target(normalizeDomain(text(row, "site_domain", "siteDomain")),
                     text(row, "server_name", "serverName"), text(row, "server_ip", "serverIp"),
-                    text(row, "admin_name", "adminName"), text(row, "user_group", "userGroup"), created);
+                    text(row, "admin_name", "adminName"), text(row, "user_group", "userGroup"), created,
+                    row.get("id") instanceof Number number ? number.longValue() : null,
+                    java.util.Objects.toString(rawDomain, ""), row.get("last_submitted_at") != null);
         }
         private static String text(Map<String, Object> row, String... keys) {
             for (String key : keys) if (row.get(key) != null) return String.valueOf(row.get(key)).trim();

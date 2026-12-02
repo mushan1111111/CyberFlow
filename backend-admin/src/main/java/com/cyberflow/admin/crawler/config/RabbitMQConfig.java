@@ -35,12 +35,12 @@ public class RabbitMQConfig {
 
     /** 站点爬取队列，用于接收站点数据采集任务 */
     public static final String QUEUE_SITE_CRAWL = "site.crawl";
+    public static final String QUEUE_SITE_BEHAVIOR = "site.behavior.logpilot";
 
     /** 订单爬取队列，用于接收订单数据采集任务 */
     public static final String QUEUE_ORDER_CRAWL = "order.crawl";
 
     /** 商品爬取队列，用于接收商品详情采集任务 */
-    public static final String QUEUE_PRODUCT_CRAWL = "product.crawl";
 
     /** 任务结果回调队列，爬虫执行完毕后将结果发送到该队列 */
     public static final String QUEUE_TASK_RESULT = "task.result";
@@ -50,12 +50,12 @@ public class RabbitMQConfig {
 
     /** 站点爬取路由键，匹配站点爬取任务消息 */
     public static final String RK_SITE = "crawler.task.site";
+    public static final String RK_SITE_BEHAVIOR = "crawler.task.site-behavior.logpilot";
 
     /** 订单爬取路由键，匹配订单爬取任务消息 */
     public static final String RK_ORDER = "crawler.task.order";
 
     /** 商品爬取路由键，匹配商品爬取任务消息 */
-    public static final String RK_PRODUCT = "crawler.task.product";
 
     /** 结果回调路由键，匹配任务结果消息 */
     public static final String RK_RESULT = "crawler.task.result";
@@ -114,13 +114,7 @@ public class RabbitMQConfig {
      *
      * @return Queue 实例
      */
-    @Bean
-    public Queue productCrawlQueue() {
-        return QueueBuilder.durable(QUEUE_PRODUCT_CRAWL)
-                .deadLetterExchange(EXCHANGE_DLX)
-                .deadLetterRoutingKey(RK_DEAD)
-                .build();
-    }
+
 
     /**
      * 创建任务结果持久化队列。
@@ -152,6 +146,19 @@ public class RabbitMQConfig {
         return BindingBuilder.bind(siteCrawlQueue()).to(taskExchange()).with(RK_SITE);
     }
 
+    @Bean
+    public Queue siteBehaviorQueue() {
+        return QueueBuilder.durable(QUEUE_SITE_BEHAVIOR)
+                .deadLetterExchange(EXCHANGE_DLX)
+                .deadLetterRoutingKey(RK_DEAD)
+                .build();
+    }
+
+    @Bean
+    public Binding siteBehaviorBinding() {
+        return BindingBuilder.bind(siteBehaviorQueue()).to(taskExchange()).with(RK_SITE_BEHAVIOR);
+    }
+
     /**
      * 绑定订单爬取队列到任务交换机，路由键为 {@link #RK_ORDER}。
      *
@@ -167,10 +174,7 @@ public class RabbitMQConfig {
      *
      * @return Binding 实例
      */
-    @Bean
-    public Binding productBinding() {
-        return BindingBuilder.bind(productCrawlQueue()).to(taskExchange()).with(RK_PRODUCT);
-    }
+
 
     /**
      * 绑定结果回调队列到任务交换机，路由键为 {@link #RK_RESULT}。

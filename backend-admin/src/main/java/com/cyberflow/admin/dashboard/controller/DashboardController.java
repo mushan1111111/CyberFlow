@@ -2,7 +2,6 @@ package com.cyberflow.admin.dashboard.controller;
 
 import com.cyberflow.admin.common.Result;
 import com.cyberflow.admin.dashboard.service.DashboardService;
-import com.cyberflow.admin.dashboard.service.ProductExportService;
 import com.cyberflow.admin.dashboard.service.RevenueSummaryService;
 import com.cyberflow.admin.dashboard.service.SiteIndexExportService;
 import com.cyberflow.admin.dashboard.service.SiteOrderRankingService;
@@ -43,10 +42,10 @@ public class DashboardController {
 
     /** 仪表盘业务服务 */
     private final DashboardService dashboardService;
-    private final ProductExportService productExportService;
     private final RevenueSummaryService revenueSummaryService;
     private final SiteIndexExportService siteIndexExportService;
     private final SiteOrderRankingService siteOrderRankingService;
+    private final com.cyberflow.admin.crawler.config.service.CrawlerConfigService crawlerConfigService;
 
     /**
      * 获取系统总览数据。
@@ -125,9 +124,16 @@ public class DashboardController {
                                               @RequestParam(required = false) String currency,
                                               @RequestParam(required = false) String country,
                                               @RequestParam(required = false) Integer siteTag,
-                                              @RequestParam(required = false) String riskStatus) {
+                                              @RequestParam(required = false) String riskStatus,
+                                              @RequestParam(required = false) Integer isValid,
+                                              @RequestParam(required = false) String paymentChannel,
+                                              @RequestParam(required = false) String cardPlatform,
+                                              @RequestParam(defaultValue = "false") boolean specialChannelOnly) {
+        List<String> specialChannels = specialChannelOnly
+                ? com.cyberflow.admin.dashboard.service.RevenueSettlementPolicy.from(crawlerConfigService.getRevenueConfig()).specialChannels()
+                : null;
         return Result.ok(dashboardService.getOrders(page, size, orderId, startDate, endDate,
-                adminName, userGroup, domain, payStatus, currency, country, siteTag, riskStatus));
+                adminName, userGroup, domain, payStatus, currency, country, siteTag, riskStatus, isValid, paymentChannel, cardPlatform, specialChannels));
     }
 
     /** Delete all orders across both user groups. Restricted to administrators. */
@@ -147,87 +153,21 @@ public class DashboardController {
      * @param name 商品名称，可选
      * @return 分页结果，包含 total（总数）和 list（商品列表）
      */
-    @GetMapping("/products")
-    @PreAuthorize("hasAuthority('dashboard:product:view')")
-    public Result<Map<String, Object>> products(@RequestParam(defaultValue = "1") int page,
-                                                @RequestParam(defaultValue = "10") int size,
-                                                @RequestParam(required = false) List<String> domain,
-                                                @RequestParam(required = false) List<String> category,
-                                                @RequestParam(required = false) List<String> productCategory,
-                                                @RequestParam(required = false) List<String> productRole,
-                                                @RequestParam(required = false) String name) {
-        return Result.ok(dashboardService.getProducts(page, size, domain, category, productCategory, productRole, name));
-    }
+
 
     /** Delete only the products explicitly selected in the product table. */
-    @DeleteMapping("/products")
-    @PreAuthorize("hasAuthority('dashboard:product:delete')")
-    public Result<Map<String, Object>> deleteProducts(@RequestBody java.util.List<Long> ids) {
-        return Result.ok(dashboardService.deleteProducts(ids));
-    }
+
 
     /** Delete all products matching the current domain/category/name filters. */
-    @DeleteMapping("/products/clear")
-    @PreAuthorize("hasAuthority('dashboard:product:delete')")
-    public Result<Map<String, Object>> clearProducts(@RequestParam(required = false) List<String> domain,
-                                                      @RequestParam(required = false) List<String> category,
-                                                      @RequestParam(required = false) List<String> productCategory,
-                                                      @RequestParam(required = false) List<String> productRole,
-                                                      @RequestParam(required = false) String name) {
-        return Result.ok(dashboardService.clearProducts(domain, category, productCategory, productRole, name));
-    }
+
 
     /** Export normalized products to the CSV layout required by the selected engine. */
-    @GetMapping(value = "/products/export", produces = "text/csv")
-    @PreAuthorize("hasAuthority('dashboard:product:view')")
-    public void exportProducts(@RequestParam String engine,
-                               @RequestParam(required = false) List<String> domain,
-                               @RequestParam(required = false) List<String> category,
-                               @RequestParam(required = false) List<String> productCategory,
-                               @RequestParam(required = false) List<String> productRole,
-                               @RequestParam(required = false) String name,
-                               HttpServletResponse response) throws IOException {
-        String normalizedEngine = engine.toLowerCase();
-        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        response.setContentType("text/csv; charset=UTF-8");
-        response.setHeader("Content-Disposition", "attachment; filename=products-" + normalizedEngine + ".csv");
-        var writer = response.getWriter();
-        writer.write("\uFEFF"); // Excel UTF-8 BOM
-        productExportService.writeCsv(normalizedEngine, domain, category, productCategory, productRole, name, writer);
-    }
+
 
     /** Export the normalized crawler fields as XLSX, filtered by domain/custom category. */
-    @GetMapping(value = "/products/export/excel",
-            produces = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    @PreAuthorize("hasAuthority('dashboard:product:view')")
-    public void exportProductsExcel(@RequestParam(required = false) List<String> domain,
-                                    @RequestParam(required = false) List<String> category,
-                                    @RequestParam(required = false) List<String> productCategory,
-                                    @RequestParam(required = false) List<String> productRole,
-                                    @RequestParam(required = false) String name,
-                                    @RequestParam(required = false) String customCategory,
-                                    HttpServletResponse response) throws IOException {
-        String suffix = domain == null || domain.isEmpty() ? "all"
-                : domain.size() == 1 ? domain.get(0).trim() : "multiple";
-        String fileName = "products-" + suffix.replaceAll("[^a-zA-Z0-9._-]", "-") + ".xlsx";
-        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-        response.setHeader("Content-Disposition", "attachment; filename*=UTF-8''" +
-                URLEncoder.encode(fileName, StandardCharsets.UTF_8).replace("+", "%20"));
-        List<String> effectiveCategories = category == null || category.isEmpty()
-                ? (customCategory == null || customCategory.isBlank() ? List.of() : List.of(customCategory))
-                : category;
-        productExportService.writeExcel(domain, effectiveCategories, productCategory, productRole, name, response.getOutputStream());
-    }
 
-    private void writeCsv(java.io.Writer writer, java.util.List<String> row) throws IOException {
-        for (int i = 0; i < row.size(); i++) {
-            if (i > 0) writer.write(',');
-            writer.write('"');
-            writer.write(row.get(i).replace("\"", "\"\""));
-            writer.write('"');
-        }
-        writer.write("\\r\\n");
-    }
+
+
 
     @GetMapping("/site-index-history")
     @PreAuthorize("hasAuthority('dashboard:site:view')")
@@ -345,82 +285,17 @@ public class DashboardController {
         return Result.ok(revenueSummaryService.summarize(userGroup, startDate, endDate, siteCreatedMonth));
     }
 
-    /** Site level order ranking for one period, with advanced per-column filters. */
-    @GetMapping("/site-order-ranking")
-    @PreAuthorize("hasAnyAuthority('dashboard:overview', 'dashboard:site:view', 'dashboard:order:view')")
-    public Result<Map<String, Object>> siteOrderRanking(@RequestParam(defaultValue = "1") int page,
-                                                         @RequestParam(defaultValue = "20") int size,
-                                                         @RequestParam(required = false) String userGroup,
-                                                         @RequestParam(required = false) String startDate,
-                                                         @RequestParam(required = false) String endDate,
-                                                         @RequestParam(required = false) String domain,
-                                                         @RequestParam(required = false) String adminName,
-                                                         @RequestParam(required = false) String themeName,
-                                                         @RequestParam(required = false) Integer minOrders,
-                                                         @RequestParam(required = false) Integer minSuccessfulOrders,
-                                                         @RequestParam(required = false) Integer minIndexCount,
-                                                         @RequestParam(required = false) Integer minProductCount,
-                                                         @RequestParam(required = false) BigDecimal minTotalAmount,
-                                                         @RequestParam(required = false) BigDecimal minSuccessfulAmount,
-                                                         @RequestParam(required = false) String sortBy,
-                                                         @RequestParam(required = false) String sortDir) {
-        Map<String, Object> filters = new java.util.LinkedHashMap<>();
-        filters.put("userGroup", userGroup);
-        filters.put("startDate", startDate);
-        filters.put("endDate", endDate);
-        filters.put("domain", domain);
-        filters.put("adminName", adminName);
-        filters.put("themeName", themeName);
-        filters.put("minOrders", minOrders);
-        filters.put("minSuccessfulOrders", minSuccessfulOrders);
-        filters.put("minIndexCount", minIndexCount);
-        filters.put("minProductCount", minProductCount);
-        filters.put("minTotalAmount", minTotalAmount);
-        filters.put("minSuccessfulAmount", minSuccessfulAmount);
-        filters.put("sortBy", sortBy);
-        filters.put("sortDir", sortDir);
-        return Result.ok(siteOrderRankingService.search(page, size, filters));
-    }
-
     /** Export every matching site-order-ranking row as an XLSX workbook. */
     @GetMapping(value = "/site-order-ranking/export",
             produces = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     @PreAuthorize("hasAnyAuthority('dashboard:overview', 'dashboard:site:view', 'dashboard:order:view')")
     public void exportSiteOrderRanking(
-            @RequestParam(required = false) String userGroup,
-            @RequestParam(required = false) String startDate,
-            @RequestParam(required = false) String endDate,
-            @RequestParam(required = false) String domain,
-            @RequestParam(required = false) String adminName,
-            @RequestParam(required = false) String themeName,
-            @RequestParam(required = false) Integer minOrders,
-            @RequestParam(required = false) Integer minSuccessfulOrders,
-            @RequestParam(required = false) Integer minIndexCount,
-            @RequestParam(required = false) Integer minProductCount,
-            @RequestParam(required = false) BigDecimal minTotalAmount,
-            @RequestParam(required = false) BigDecimal minSuccessfulAmount,
-            @RequestParam(required = false) String sortBy,
-            @RequestParam(required = false) String sortDir,
+            @ModelAttribute com.cyberflow.admin.dashboard.model.SiteOrderRankingQuery query,
             HttpServletResponse response) throws IOException {
-        Map<String, Object> filters = new java.util.LinkedHashMap<>();
-        filters.put("userGroup", userGroup);
-        filters.put("startDate", startDate);
-        filters.put("endDate", endDate);
-        filters.put("domain", domain);
-        filters.put("adminName", adminName);
-        filters.put("themeName", themeName);
-        filters.put("minOrders", minOrders);
-        filters.put("minSuccessfulOrders", minSuccessfulOrders);
-        filters.put("minIndexCount", minIndexCount);
-        filters.put("minProductCount", minProductCount);
-        filters.put("minTotalAmount", minTotalAmount);
-        filters.put("minSuccessfulAmount", minSuccessfulAmount);
-        filters.put("sortBy", sortBy);
-        filters.put("sortDir", sortDir);
         String fileName = "站点排行-" + java.time.LocalDate.now() + ".xlsx";
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setHeader("Content-Disposition", "attachment; filename*=UTF-8''" +
                 URLEncoder.encode(fileName, StandardCharsets.UTF_8).replace("+", "%20"));
-        siteOrderRankingService.exportExcel(filters, response.getOutputStream());
+        siteOrderRankingService.exportExcel(query, response.getOutputStream());
     }
 }

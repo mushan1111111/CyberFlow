@@ -22,8 +22,6 @@ public interface RevenueMapper {
             "</if>)",
             "AND submitted_at &gt;= CONCAT(#{startDate}, ' 00:00:00')",
             "AND submitted_at &lt; DATE_ADD(#{endDate}, INTERVAL 1 DAY)",
-            "AND NOT EXISTS (SELECT 1 FROM orders synced WHERE synced.platform_order_num COLLATE utf8mb4_bin=special_channel_orders.order_key COLLATE utf8mb4_bin",
-            "AND synced.user_group COLLATE utf8mb4_unicode_ci=special_channel_orders.user_group COLLATE utf8mb4_unicode_ci)",
             "GROUP BY admin_name, user_group", "</script>"})
     List<Map<String, Object>> specialChannelStats(@Param("userGroup") String userGroup,
                                                 @Param("ownerName") String ownerName,
@@ -31,22 +29,37 @@ public interface RevenueMapper {
                                                 @Param("startDate") String startDate,
                                                 @Param("endDate") String endDate);
 
-    // Classify an entire existing dedupe identity as special if any member has a
-    // configured channel. This prevents a bridge/duplicate row being paid twice.
-    // CASE/CONCAT fallback keys can have collation derivation NONE, including
-    // when both operands report utf8mb4_bin. Compare normalized identities as
-    // bytes on both sides of the derived-table join; do not rely on coercion.
-    String CHANNEL_IDENTITY_SQL = "CAST(" + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " AS BINARY)";
+    @Select({"<script>",
+            "SELECT o.admin_name, o.user_group, COUNT(*) AS special_orders", OrderMapper.SPECIAL_FROM_SQL,
+            "WHERE (#{userGroup} IS NULL OR o.user_group = #{userGroup})",
+            "AND (#{ownerName} IS NULL OR FIND_IN_SET(o.admin_name, #{ownerName}) &gt; 0",
+            "<if test='teacherSuffixes != null and !teacherSuffixes.isEmpty()'> OR",
+            "<foreach collection='teacherSuffixes' item='suffix' separator=' OR '>o.admin_name LIKE CONCAT('%', #{suffix})</foreach>",
+            "</if>)",
+            "AND o.create_time &gt;= CONCAT(#{startDate}, ' 00:00:00')",
+            "AND o.create_time &lt; DATE_ADD(#{endDate}, INTERVAL 1 DAY)",
+            "GROUP BY o.admin_name, o.user_group", "</script>"})
+    List<Map<String, Object>> syncedSpecialOrderCounts(@Param("userGroup") String userGroup,
+            @Param("ownerName") String ownerName, @Param("teacherSuffixes") List<String> teacherSuffixes,
+            @Param("startDate") String startDate, @Param("endDate") String endDate,
+            @Param("specialChannels") List<String> specialChannels);
+
+    // Special-channel identity is independent of daily email/address dedupe.
+    String CHANNEL_IDENTITY_SQL = "CAST(JSON_ARRAY(UPPER(TRIM(user_group)), "
+            + OrderMapper.NORMALIZED_PRODUCT_HOST_SQL + ", merchant_order_num) AS BINARY)";
     String CHANNEL_AGGREGATES_SQL = "COUNT(DISTINCT " + CHANNEL_IDENTITY_SQL + ") AS special_orders, "
-            + "COUNT(DISTINCT CASE WHEN pay_status_text='已支付' THEN " + CHANNEL_IDENTITY_SQL + " END) AS paid_orders, "
+            + "COUNT(DISTINCT CASE WHEN pay_status_text='已支付' THEN " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " END) AS paid_orders, "
             + "COALESCE(SUM(CASE WHEN pay_status_text='已支付' THEN amount ELSE 0 END),0) AS paid_amount, "
             + "COALESCE(SUM(CASE WHEN pay_status_text='已支付' AND site_tag=1 THEN amount ELSE 0 END),0) AS batch_paid_amount ";
-    String CHANNEL_JOIN_SQL = "FROM orders JOIN (SELECT DISTINCT user_group AS scope_group, "
-            + CHANNEL_IDENTITY_SQL + " AS identity_key FROM orders WHERE payment_channel COLLATE utf8mb4_bin IN "
+    String CHANNEL_JOIN_SQL = "FROM orders JOIN (SELECT "
+            + CHANNEL_IDENTITY_SQL + " AS identity_key, MIN(create_time) AS first_visa FROM orders WHERE payment_channel COLLATE utf8mb4_bin IN "
             + "<foreach collection='channels' item='channel' open='(' separator=',' close=')'>#{channel}</foreach> "
-            + "AND card_number LIKE '4%' "
-            + "AND create_time &gt;= CONCAT(#{startDate},' 00:00:00') AND create_time &lt; DATE_ADD(#{endDate},INTERVAL 1 DAY) "
-            + ") special_identities ON orders.user_group=special_identities.scope_group AND "
+            + "AND TRIM(COALESCE(card_number,'')) LIKE '4%' AND is_valid=0 "
+            + "AND TRIM(COALESCE(merchant_order_num,'')) != '' AND TRIM(COALESCE(product_host,'')) != '' "
+            + "AND TRIM(COALESCE(admin_name,'')) != '' "
+            + "GROUP BY identity_key HAVING first_visa &gt;= CONCAT(#{startDate},' 00:00:00') "
+            + "AND first_visa &lt; DATE_ADD(#{endDate},INTERVAL 1 DAY) "
+            + ") special_identities ON "
             + CHANNEL_IDENTITY_SQL + "=special_identities.identity_key ";
     String CHANNEL_SCOPE_SQL = "WHERE (#{userGroup} IS NULL OR user_group=#{userGroup}) "
             + "AND (#{ownerName} IS NULL OR FIND_IN_SET(admin_name,#{ownerName}) &gt; 0 "
@@ -97,10 +110,35 @@ public interface RevenueMapper {
             "THEN SUBSTRING(TRIM(current_site.site_domain), 5) ELSE TRIM(current_site.site_domain) END) " +
             "= r.site_domain))";
 
+    @Select({"<script>",
+            "SELECT TRIM(COALESCE(s.server_name, '')) AS server_name, TRIM(COALESCE(s.server_ip, '')) AS server_ip,",
+            "COUNT(DISTINCT s.site_domain) AS total_site, COUNT(DISTINCT o.order_key) AS total_order_count,",
+            "COUNT(DISTINCT CASE WHEN o.create_time &gt;= #{twoMonthsAgo} AND o.create_time &lt; #{lastMonth} THEN o.order_key END) AS last_two_month_order_count,",
+            "COUNT(DISTINCT CASE WHEN o.create_time &gt;= #{lastMonth} AND o.create_time &lt; #{currentMonth} THEN o.order_key END) AS last_month_order_count,",
+            "COUNT(DISTINCT CASE WHEN o.create_time &gt;= #{currentMonth} THEN o.order_key END) AS current_month_order_count",
+            "FROM site_info s LEFT JOIN (SELECT " + OrderMapper.NORMALIZED_PRODUCT_HOST_SQL + " AS host,",
+            OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " AS order_key, create_time FROM orders",
+            "WHERE TRIM(COALESCE(product_host, '')) != '' AND create_time &lt; #{tomorrow}) o",
+            "ON LOWER(CASE WHEN LEFT(TRIM(s.site_domain), 4) = 'www.' THEN SUBSTRING(TRIM(s.site_domain), 5) ELSE TRIM(s.site_domain) END) = o.host",
+            "WHERE (#{userGroup} IS NULL OR s.user_group = #{userGroup})",
+            "AND (TRIM(COALESCE(s.server_name, '')) != '' OR TRIM(COALESCE(s.server_ip, '')) != '')",
+            "GROUP BY TRIM(COALESCE(s.server_name, '')), TRIM(COALESCE(s.server_ip, ''))",
+            "ORDER BY total_order_count DESC, server_name, server_ip", "</script>"})
+    List<Map<String, Object>> serverOrderStats(@Param("userGroup") String userGroup,
+            @Param("twoMonthsAgo") String twoMonthsAgo, @Param("lastMonth") String lastMonth,
+            @Param("currentMonth") String currentMonth, @Param("tomorrow") String tomorrow);
+
+    String BUILD_VALID_ORDER_COUNTS_SQL =
+            "COUNT(DISTINCT CASE WHEN site_tag != 1 AND " + OrderStatusSql.VALID_SQL + " THEN "
+            + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " END) AS regular_valid_orders, "
+            + "COUNT(DISTINCT CASE WHEN site_tag = 1 AND " + OrderStatusSql.VALID_SQL + " THEN "
+            + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " END) AS batch_valid_orders,";
+
     /** Whole-group totals, including paid orders whose administrator is not yet assigned. */
     @Select({"<script>",
             "SELECT user_group, COUNT(DISTINCT " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + ") AS total_orders,",
             "COUNT(DISTINCT CASE WHEN " + OrderStatusSql.VALID_SQL + " THEN " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " END) AS valid_orders,",
+            BUILD_VALID_ORDER_COUNTS_SQL,
             "COUNT(DISTINCT CASE WHEN pay_status_text = '已支付' THEN " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " END) AS successful_orders,",
             "COUNT(DISTINCT CASE WHEN site_tag = 0 THEN " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " END) AS standalone_orders,",
             "COUNT(DISTINCT CASE WHEN site_tag = 1 THEN " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " END) AS batch_orders,",
@@ -130,6 +168,7 @@ public interface RevenueMapper {
     @Select({"<script>",
             "SELECT admin_name, user_group, COUNT(DISTINCT " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + ") AS total_orders,",
             "COUNT(DISTINCT CASE WHEN " + OrderStatusSql.VALID_SQL + " THEN " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " END) AS valid_orders,",
+            BUILD_VALID_ORDER_COUNTS_SQL,
             "COUNT(DISTINCT CASE WHEN pay_status_text = '已支付' THEN " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " END) AS successful_orders,",
             "COUNT(DISTINCT CASE WHEN site_tag = 0 THEN " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " END) AS standalone_orders,",
             "COUNT(DISTINCT CASE WHEN site_tag = 1 THEN " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " END) AS batch_orders,",
@@ -250,63 +289,6 @@ public interface RevenueMapper {
                                            @Param("ownerName") String ownerName,
                                            @Param("teacherSuffixes") List<String> teacherSuffixes,
                                            @Param("siteCreatedMonth") String siteCreatedMonth);
-
-    String SITE_RANKING_DOMAIN_SQL =
-            "LOWER(CASE WHEN LEFT(TRIM(s.site_domain), 4) = 'www.' " +
-            "THEN SUBSTRING(TRIM(s.site_domain), 5) ELSE TRIM(s.site_domain) END)";
-
-    /**
-     * Per-site order ranking: joins the site registry with order aggregates on
-     * the normalized domain and the newest indexing snapshot. Only sites that
-     * actually have orders in the period are returned.
-     */
-    String SITE_RANKING_SQL =
-            "WITH ranked_index AS (SELECT LOWER(CASE WHEN LEFT(TRIM(h.site_domain), 4) = 'www.' " +
-            "THEN SUBSTRING(TRIM(h.site_domain), 5) ELSE TRIM(h.site_domain) END) AS normalized_domain, " +
-            "h.index_count, h.product_count, " +
-            "ROW_NUMBER() OVER (PARTITION BY LOWER(CASE WHEN LEFT(TRIM(h.site_domain), 4) = 'www.' " +
-            "THEN SUBSTRING(TRIM(h.site_domain), 5) ELSE TRIM(h.site_domain) END) " +
-            "ORDER BY h.recorded_at DESC, h.id DESC) AS row_num FROM site_indexing_history h), " +
-            "latest_index AS (SELECT normalized_domain, index_count, product_count FROM ranked_index WHERE row_num = 1) " +
-            "SELECT s.site_domain, s.admin_name, s.user_group, s.theme_name, s.product_category, " +
-            "DATE_FORMAT(COALESCE(s.domain_applied_at, s.created_at), '%Y-%m-%d') AS add_date, " +
-            "COALESCE(l.index_count, 0) AS index_count, COALESCE(l.product_count, 0) AS product_count, " +
-            "o.total_orders, o.deduplicated_orders, o.successful_orders, o.total_amount, o.successful_amount " +
-            "FROM site_info s JOIN (" +
-            "SELECT " + OrderMapper.NORMALIZED_PRODUCT_HOST_SQL + " AS normalized_host, " +
-            "COUNT(*) AS total_orders, " +
-            "COUNT(DISTINCT " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + ") AS deduplicated_orders, " +
-            "COUNT(DISTINCT CASE WHEN pay_status_text = '已支付' THEN " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + " END) AS successful_orders, " +
-            "COALESCE(SUM(amount), 0) AS total_amount, " +
-            "COALESCE(SUM(CASE WHEN pay_status_text = '已支付' THEN amount ELSE 0 END), 0) AS successful_amount " +
-            "FROM orders WHERE 1 = 1 " +
-            "<if test='filters.startDate != null and filters.startDate != &quot;&quot;'> AND create_time &gt;= CONCAT(#{filters.startDate}, ' 00:00:00')</if> " +
-            "<if test='filters.endDate != null and filters.endDate != &quot;&quot;'> AND create_time &lt; DATE_ADD(#{filters.endDate}, INTERVAL 1 DAY)</if> " +
-            "GROUP BY " + OrderMapper.NORMALIZED_PRODUCT_HOST_SQL + ") o ON o.normalized_host = " + SITE_RANKING_DOMAIN_SQL +
-            " LEFT JOIN latest_index l ON l.normalized_domain = " + SITE_RANKING_DOMAIN_SQL +
-            " WHERE TRIM(COALESCE(s.admin_name, '')) &lt;&gt; '' AND TRIM(COALESCE(s.user_group, '')) &lt;&gt; '' " +
-            "<if test='filters.userGroup != null and filters.userGroup != &quot;&quot;'> AND s.user_group = #{filters.userGroup}</if> " +
-            "<if test='filters.domain != null and filters.domain != &quot;&quot;'> AND s.site_domain LIKE CONCAT('%', #{filters.domain}, '%')</if> " +
-            "<if test='filters.adminName != null and filters.adminName != &quot;&quot;'> AND s.admin_name LIKE CONCAT('%', #{filters.adminName}, '%')</if> " +
-            "<if test='filters.themeName != null and filters.themeName != &quot;&quot;'> AND s.theme_name LIKE CONCAT('%', #{filters.themeName}, '%')</if> " +
-            "<if test='filters.minOrders != null'> AND o.deduplicated_orders &gt;= #{filters.minOrders}</if> " +
-            "<if test='filters.minSuccessfulOrders != null'> AND o.successful_orders &gt;= #{filters.minSuccessfulOrders}</if> " +
-            "<if test='filters.minTotalAmount != null'> AND o.total_amount &gt;= #{filters.minTotalAmount}</if> " +
-            "<if test='filters.minSuccessfulAmount != null'> AND o.successful_amount &gt;= #{filters.minSuccessfulAmount}</if> " +
-            "<if test='filters.minIndexCount != null'> AND COALESCE(l.index_count, 0) &gt;= #{filters.minIndexCount}</if> " +
-            "<if test='filters.minProductCount != null'> AND COALESCE(l.product_count, 0) &gt;= #{filters.minProductCount}</if> " +
-            "<if test='filters.ownerName != null'> AND (FIND_IN_SET(s.admin_name, #{filters.ownerName}) &gt; 0 " +
-            "<if test='filters.teacherSuffixes != null and !filters.teacherSuffixes.isEmpty()'> OR " +
-            "<foreach collection='filters.teacherSuffixes' item='suffix' separator=' OR '>s.admin_name LIKE CONCAT('%', #{suffix})</foreach>" +
-            "</if>)</if>";
-
-    /**
-     * Site order ranking for one period with advanced filters. The sort column
-     * is a whitelisted expression built by the caller.
-     */
-    @Select({"<script>", SITE_RANKING_SQL, "ORDER BY ${orderBy}", "</script>"})
-    List<Map<String, Object>> siteOrderRanking(@Param("filters") Map<String, Object> filters,
-                                                @Param("orderBy") String orderBy);
 
     @Select({"<script>", "SELECT " + OrderMapper.NORMALIZED_PRODUCT_HOST_SQL + " AS product_host,",
             "COUNT(DISTINCT " + OrderMapper.DEDUPLICATED_ORDER_KEY_SQL + ") AS total_orders,",

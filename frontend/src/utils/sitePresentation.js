@@ -23,15 +23,18 @@ export function siteTagType(value) {
   return { 0: 'success', 1: 'warning', 2: 'info' }[Number(value)] || 'success'
 }
 
-/** Format the shared site product-category/category-detail field. */
+/** All site category columns use category details, with a legacy fallback. */
 export function formatSiteCategories(value, fallback = '') {
-  const candidate = value ?? fallback
-  if (Array.isArray(candidate)) return candidate.filter(Boolean).join('、') || '—'
-  if (!candidate) return '—'
-  try {
-    const parsed = JSON.parse(candidate)
-    return Array.isArray(parsed) ? parsed.filter(Boolean).join('、') || '—' : String(parsed)
-  } catch {
-    return String(candidate)
+  function text(candidate) {
+    if (candidate == null) return ''
+    let parsed = candidate
+    if (typeof candidate === 'string') {
+      try { parsed = JSON.parse(candidate) } catch { parsed = candidate }
+    }
+    if (Array.isArray(parsed)) {
+      return parsed.map(item => item == null ? '' : String(item).trim()).filter(Boolean).join('、')
+    }
+    return parsed == null ? '' : String(parsed).trim()
   }
+  return text(value) || text(fallback) || '—'
 }

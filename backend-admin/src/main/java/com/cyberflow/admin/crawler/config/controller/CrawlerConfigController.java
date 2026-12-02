@@ -29,15 +29,20 @@ public class CrawlerConfigController {
     @GetMapping
     @PreAuthorize("hasAnyAuthority('crawler:site:start', 'crawler:order:view', 'crawler:collect:start')")
     public Result<Map<String, Object>> getRuntimeConfig() {
-        Map<String, Object> result = crawlerConfigService.getRuntimeConfig(true);
-        result.remove("revenue");
-        return Result.ok(result);
+        return Result.ok(visibleRuntimeConfig(crawlerConfigService.getRuntimeConfig(true)));
     }
 
     @PutMapping
-    @PreAuthorize("hasAnyAuthority('crawler:site:config:update', 'crawler:order:config', 'crawler:site:start', 'crawler:collect:start')")
+    @PreAuthorize("hasAnyAuthority('crawler:site:config:update', 'crawler:order:config', 'crawler:site:start', 'crawler:collect:start') and (!#body.containsKey('c4ChannelApi') or hasAuthority('ROLE_ADMIN'))")
     public Result<Map<String, Object>> updateRuntimeConfig(@RequestBody Map<String, Object> body) {
-        return Result.ok(crawlerConfigService.updateRuntimeConfig(body));
+        return Result.ok(visibleRuntimeConfig(crawlerConfigService.updateRuntimeConfig(body)));
+    }
+
+    private Map<String, Object> visibleRuntimeConfig(Map<String, Object> config) {
+        Map<String, Object> visible = new java.util.LinkedHashMap<>(config);
+        visible.remove("revenue");
+        if (!dataScopeService.current().administrator()) visible.remove("c4ChannelApi");
+        return visible;
     }
 
     @GetMapping("/revenue")
@@ -47,14 +52,17 @@ public class CrawlerConfigController {
     }
 
     @PutMapping("/revenue")
-    @PreAuthorize("hasAuthority('ROLE_ADMIN') or (hasAuthority('crawler:revenue:update') and !#body.containsKey('specialChannels'))")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN') or (hasAuthority('crawler:revenue:update') and !#body.containsKey('specialChannels') and !#body.containsKey('specialChannelSource') and !#body.containsKey('c4ChannelMerchants'))")
     public Result<Map<String, Object>> updateRevenueConfig(@RequestBody Map<String, Object> body) {
         return Result.ok(visibleRevenueConfig(crawlerConfigService.updateRevenueConfig(body)));
     }
 
     private Map<String, Object> visibleRevenueConfig(Map<String, Object> config) {
         Map<String, Object> visible = new java.util.LinkedHashMap<>(config);
-        if (!dataScopeService.current().administrator()) visible.remove("specialChannels");
+        if (!dataScopeService.current().administrator()) {
+            visible.remove("specialChannels");
+            visible.remove("c4ChannelMerchants");
+        }
         return visible;
     }
 

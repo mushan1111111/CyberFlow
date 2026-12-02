@@ -68,6 +68,10 @@ public class TaskResultConsumer {
             new LambdaQueryWrapper<TaskHistory>().eq(TaskHistory::getTaskId, taskId)
         );
         if (history != null) {
+            if (!java.util.Set.of("site_crawl", "site_index", "order_crawl", "site_health").contains(history.getType())) {
+                log.info("Ignoring result for task outside operations scope: {}", taskId);
+                return;
+            }
             // An operator pause must not be overwritten by a late result message.
             if ("PAUSED".equalsIgnoreCase(history.getStatus())
                     || "CANCELLED".equalsIgnoreCase(history.getStatus())) {

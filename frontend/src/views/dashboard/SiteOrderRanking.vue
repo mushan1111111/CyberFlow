@@ -1,284 +1,156 @@
-<!--
-  SiteOrderRankingPage - 站点订单排行页面
-  按站点维度统计指定时间段内的订单表现，默认当月 1 号至今天。
-  支持按域名、负责人、主题、订单数、金额、收录数与商品数做组合筛选，
-  所有列均可点击表头排序（服务端排序）。
--->
 <template>
-  <el-card>
-    <el-form :inline="true" :model="filters" class="ranking-filter" @submit.prevent="handleSearch">
-      <el-form-item v-if="isAdmin" label="用户组">
-        <el-segmented v-model="filters.userGroup" :options="groupOptions" @change="handleSearch" />
-      </el-form-item>
-      <el-form-item label="订单日期" class="date-filter">
-        <el-date-picker
-          v-model="filters.dateRange"
-          type="daterange"
-          range-separator="至"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
-          value-format="YYYY-MM-DD"
-        />
-      </el-form-item>
-      <el-form-item label="站点域名">
-        <el-input v-model="filters.domain" placeholder="输入域名关键词" clearable @keyup.enter="handleSearch" />
-      </el-form-item>
-      <el-form-item label="负责人">
-        <el-input v-model="filters.adminName" placeholder="输入负责人" clearable @keyup.enter="handleSearch" />
-      </el-form-item>
-      <el-form-item label="主题">
-        <el-input v-model="filters.themeName" placeholder="输入主题" clearable @keyup.enter="handleSearch" />
-      </el-form-item>
-      <el-form-item label="去重订单 ≥">
-        <el-input-number v-model="filters.minOrders" :min="0" :controls="false" placeholder="不限" class="mini-input" />
-      </el-form-item>
-      <el-form-item label="成功订单 ≥">
-        <el-input-number v-model="filters.minSuccessfulOrders" :min="0" :controls="false" placeholder="不限" class="mini-input" />
-      </el-form-item>
-      <el-form-item label="总订单金额 ≥">
-        <el-input-number v-model="filters.minTotalAmount" :min="0" :controls="false" placeholder="不限" class="mini-input" />
-      </el-form-item>
-      <el-form-item label="成功金额 ≥">
-        <el-input-number v-model="filters.minSuccessfulAmount" :min="0" :controls="false" placeholder="不限" class="mini-input" />
-      </el-form-item>
-      <el-form-item label="Google收录 ≥">
-        <el-input-number v-model="filters.minIndexCount" :min="0" :controls="false" placeholder="不限" class="mini-input" />
-      </el-form-item>
-      <el-form-item label="商品数 ≥">
-        <el-input-number v-model="filters.minProductCount" :min="0" :controls="false" placeholder="不限" class="mini-input" />
-      </el-form-item>
-      <el-form-item class="filter-actions">
-        <el-button native-type="submit" type="primary">查询</el-button>
-        <el-button @click="resetFilters">重置</el-button>
-        <el-button :loading="exporting" @click="handleExport">导出 Excel</el-button>
-      </el-form-item>
-    </el-form>
+  <div class="ranking-workspace">
+    <PageHeader eyebrow="DATA BOARD" title="站点订单排行" description="按站点比较订单数量、成交金额与收录表现">
+      <template #actions>
+        <el-button :loading="loading" @click="load">刷新</el-button>
+        <el-button type="primary" :loading="exporting" @click="handleExport">导出 Excel</el-button>
+      </template>
+    </PageHeader>
 
-    <div class="ranking-summary">
-      <article v-for="item in summaryItems" :key="item.label" class="summary-item" :class="item.tone">
-        <span>{{ item.label }}</span>
-        <strong>{{ item.value }}</strong>
-        <small>{{ item.note }}</small>
-      </article>
-    </div>
+    <DataPanel>
+      <el-form label-position="top" @submit.prevent="search">
+        <div class="filter-grid">
+          <el-form-item label="购买网站"><el-input v-model="filters.domain" clearable placeholder="输入域名关键词" /></el-form-item>
+          <el-form-item label="负责人"><el-input v-model="filters.adminName" clearable placeholder="姓名或建站账号" /></el-form-item>
+          <el-form-item label="组别"><el-select v-model="filters.userGroup" clearable placeholder="全部组别"><el-option v-for="option in groupOptions.slice(1)" :key="option.value" :value="option.value" :label="option.label" /></el-select></el-form-item>
+          <el-form-item label="主题"><el-input v-model="filters.themeName" clearable placeholder="输入主题关键词" /></el-form-item>
+          <el-form-item label="建站日期"><el-date-picker v-model="filters.siteDateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始日期" end-placeholder="结束日期" /></el-form-item>
+          <el-form-item label="订单日期"><el-date-picker v-model="filters.orderDateRange" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始日期" end-placeholder="结束日期" /></el-form-item>
+          <el-form-item label="订单币种"><el-select v-model="filters.currency" clearable filterable allow-create default-first-option placeholder="全部币种"><el-option v-for="currency in currencies" :key="currency" :label="currency" :value="currency" /></el-select></el-form-item>
+        </div>
+        <div class="filter-actions"><el-button type="primary" native-type="submit" :loading="loading">查询</el-button><el-button @click="reset">重置</el-button></div>
+      </el-form>
+    </DataPanel>
 
-    <el-table
-      :data="tableData"
-      v-loading="loading"
-      stripe
-      class="ranking-table"
-      @sort-change="handleSortChange"
-    >
-      <el-table-column type="index" label="#" width="54" />
-      <el-table-column prop="site_domain" label="购买网站" min-width="180" show-overflow-tooltip sortable="custom" />
-      <el-table-column label="负责人" min-width="125" sortable="custom" prop="admin_name" show-overflow-tooltip>
-        <template #default="{ row }">
-          {{ row.real_name && row.real_name !== row.admin_name ? `${row.admin_name}（${row.real_name}）` : row.admin_name }}
-        </template>
-      </el-table-column>
-      <el-table-column label="组别" width="80" align="center">
-        <template #default="{ row }"><el-tag v-if="row.user_group" effect="light">{{ row.user_group }}</el-tag><span v-else>—</span></template>
-      </el-table-column>
-      <el-table-column prop="add_date" label="建站日期" width="110" sortable="custom" />
-      <el-table-column prop="theme_name" label="主题" min-width="110" show-overflow-tooltip />
-      <el-table-column prop="product_category" label="分类" min-width="140" show-overflow-tooltip />
-      <el-table-column prop="index_count" label="Google收录" width="110" align="right" sortable="custom" />
-      <el-table-column prop="product_count" label="商品数" width="95" align="right" sortable="custom" />
-      <el-table-column prop="total_orders" label="总订单" width="95" align="right" sortable="custom" />
-      <el-table-column label="总订单金额" min-width="120" align="right" sortable="custom" prop="total_amount">
-        <template #default="{ row }">{{ formatMoney(row.total_amount) }}</template>
-      </el-table-column>
-      <el-table-column prop="deduplicated_orders" label="去重订单" width="100" align="right" sortable="custom" />
-      <el-table-column prop="successful_orders" label="成功订单" width="100" align="right" sortable="custom" />
-      <el-table-column label="成功金额" min-width="120" align="right" sortable="custom" prop="successful_amount">
-        <template #default="{ row }">{{ formatMoney(row.successful_amount) }}</template>
-      </el-table-column>
-    </el-table>
-
-    <el-pagination
-      style="margin-top: 16px; justify-content: flex-end;"
-      v-model:current-page="page"
-      :page-size="size"
-      :page-sizes="[20, 50, 100, 200]"
-      :total="total"
-      layout="total, sizes, prev, pager, next"
-      @current-change="fetchData"
-      @size-change="handleSizeChange"
-    />
-  </el-card>
+    <DataPanel title="站点订单排名" :description="`共 ${number(total)} 个站点 · 默认按总订单从高到低排列`">
+      <p class="ranking-note">总订单为原始笔数；去重订单沿用邮箱或收货地址去重口径；成功订单为已支付笔数。金额按原币汇总，多币种时建议先筛选币种。Google 收录及商品数取最新快照。</p>
+      <el-alert v-if="loadFailed" title="排行加载失败，请点击刷新重试" type="error" :closable="false" show-icon class="load-error" />
+      <p class="cf-table-hint">点击列标题排序，左右滑动查看更多字段</p>
+      <el-table ref="tableRef" v-loading="loading" :data="rows" stripe :max-height="640" :default-sort="{ prop: 'total_orders', order: 'descending' }" empty-text="暂无匹配的站点数据" @sort-change="changeSort">
+        <el-table-column label="#" width="60" :fixed="isNarrow ? false : 'left'"><template #default="{ $index }">{{ (page - 1) * size + $index + 1 }}</template></el-table-column>
+        <el-table-column prop="site_domain" label="购买网站" min-width="220" sortable="custom" show-overflow-tooltip :fixed="isNarrow ? false : 'left'" />
+        <el-table-column prop="admin_name" label="负责人" min-width="150" sortable="custom" show-overflow-tooltip><template #default="{ row }">{{ row.admin_name || row.builder_username || '未分配' }}</template></el-table-column>
+        <el-table-column prop="user_group" label="组别" width="90" sortable="custom"><template #default="{ row }"><el-tag v-if="row.user_group" size="small" effect="plain" :style="groupTagStyle(row.user_group)">{{ row.user_group }}</el-tag><span v-else>—</span></template></el-table-column>
+        <el-table-column prop="created_at" label="建站日期" width="140" sortable="custom"><template #default="{ row }">{{ dateOnly(row.created_at) }}</template></el-table-column>
+        <el-table-column prop="theme_name" label="主题" min-width="150" sortable="custom" show-overflow-tooltip><template #default="{ row }">{{ row.theme_name || '—' }}</template></el-table-column>
+        <el-table-column label="站点分类" min-width="180" show-overflow-tooltip><template #default="{ row }">{{ formatSiteCategories(row.cat_names, row.product_category) }}</template></el-table-column>
+        <el-table-column prop="index_count" label="Google收录" width="140" align="right" sortable="custom"><template #default="{ row }">{{ number(row.index_count) }}</template></el-table-column>
+        <el-table-column prop="product_count" label="商品数" width="120" align="right" sortable="custom"><template #default="{ row }">{{ number(row.product_count) }}</template></el-table-column>
+        <el-table-column prop="total_orders" label="总订单" width="115" align="right" sortable="custom"><template #default="{ row }">{{ number(row.total_orders) }}</template></el-table-column>
+        <el-table-column prop="total_amount" label="总订单金额" min-width="170" align="right" sortable="custom"><template #default="{ row }">{{ amount(row.total_amount, row.currencies) }}</template></el-table-column>
+        <el-table-column prop="deduplicated_orders" label="去重订单" width="130" align="right" sortable="custom"><template #default="{ row }">{{ number(row.deduplicated_orders) }}</template></el-table-column>
+        <el-table-column prop="successful_orders" label="成功订单" width="130" align="right" sortable="custom"><template #default="{ row }">{{ number(row.successful_orders) }}</template></el-table-column>
+        <el-table-column prop="successful_amount" label="成功金额" min-width="170" align="right" sortable="custom"><template #default="{ row }">{{ amount(row.successful_amount, row.currencies) }}</template></el-table-column>
+      </el-table>
+      <div class="pagination"><el-pagination v-model:current-page="page" v-model:page-size="size" :total="total" :page-sizes="[10, 20, 50, 100]" :layout="isNarrow ? 'prev, pager, next' : 'total, sizes, prev, pager, next, jumper'" background @current-change="load" @size-change="changeSize" /></div>
+    </DataPanel>
+  </div>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import { ElMessage } from 'element-plus'
-import { exportSiteOrderRanking, getSiteOrderRanking } from '@/api/dashboard'
-import { useUserStore } from '@/store/user'
+import PageHeader from '@/components/PageHeader.vue'
+import DataPanel from '@/components/DataPanel.vue'
+import { getSiteOrderRanking, exportSiteOrderRanking } from '@/api/dashboard'
 import { useSiteGroups } from '@/composables/useSiteGroups'
+import { formatSiteCategories, groupTagStyle } from '@/utils/sitePresentation'
+import { rankingAmount as amount, rankingNumber as number, rankingDate as dateOnly, rankingParams } from '@/utils/siteOrderRanking'
 
-const userStore = useUserStore()
+const isNarrow = useMediaQuery('(max-width: 768px)')
 const { groupOptions, loadSiteGroups } = useSiteGroups()
-const isAdmin = computed(() => (userStore.userInfo?.roles || []).some(role => String(role).toUpperCase() === 'ROLE_ADMIN'))
-const loading = ref(false)
-const exporting = ref(false)
-const tableData = ref([])
+const currencies = ['USD', 'EUR', 'GBP', 'JPY', 'CNY', 'AUD', 'CAD']
+const defaults = () => ({ domain: '', adminName: '', userGroup: '', themeName: '', siteDateRange: [], orderDateRange: [], currency: '' })
+const filters = reactive(defaults())
+const appliedFilters = ref(defaults())
+const rows = ref([])
+const total = ref(0)
 const page = ref(1)
 const size = ref(20)
-const total = ref(0)
-const summary = ref({})
-const sortBy = ref('deduplicated_orders')
-const sortDir = ref('desc')
-const dateKey = date => {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-const currentMonthRange = () => {
-  const today = new Date()
-  const first = new Date(today.getFullYear(), today.getMonth(), 1)
-  return [dateKey(first), dateKey(today)]
-}
-const defaultFilters = () => ({
-  userGroup: '',
-  dateRange: currentMonthRange(),
-  domain: '',
-  adminName: '',
-  themeName: '',
-  minOrders: undefined,
-  minSuccessfulOrders: undefined,
-  minTotalAmount: undefined,
-  minSuccessfulAmount: undefined,
-  minIndexCount: undefined,
-  minProductCount: undefined,
-})
-const filters = reactive(defaultFilters())
-const toNumber = value => Number(value || 0)
-const formatNumber = value => value === undefined || value === null ? '—' : toNumber(value).toLocaleString('en-US')
-const formatMoney = value => value === undefined || value === null ? '—' : `$${toNumber(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-const summaryItems = computed(() => [
-  { label: '有订单站点', value: formatNumber(total.value), note: '当前筛选全部结果', tone: 'blue' },
-  { label: '去重订单', value: formatNumber(summary.value.deduplicated_orders), note: `原始订单 ${formatNumber(summary.value.total_orders)} 笔`, tone: 'violet' },
-  { label: '成功订单', value: formatNumber(summary.value.successful_orders), note: '已支付去重订单', tone: 'green' },
-  { label: '总订单金额', value: formatMoney(summary.value.total_amount), note: '当前筛选全部结果', tone: 'amber' },
-  { label: '成功金额', value: formatMoney(summary.value.successful_amount), note: '已支付金额', tone: 'green' },
-])
+const loading = ref(false)
+const exporting = ref(false)
+const loadFailed = ref(false)
+const tableRef = ref()
+const sortBy = ref('total_orders')
+const sortOrder = ref('desc')
+let requestId = 0
 
-async function fetchData() {
+async function load() {
+  const currentRequest = ++requestId
   loading.value = true
+  loadFailed.value = false
   try {
-    const res = await getSiteOrderRanking({
-      page: page.value,
-      size: size.value,
-      userGroup: filters.userGroup || undefined,
-      startDate: filters.dateRange?.[0] || undefined,
-      endDate: filters.dateRange?.[1] || undefined,
-      domain: filters.domain.trim() || undefined,
-      adminName: filters.adminName.trim() || undefined,
-      themeName: filters.themeName.trim() || undefined,
-      minOrders: filters.minOrders ?? undefined,
-      minSuccessfulOrders: filters.minSuccessfulOrders ?? undefined,
-      minTotalAmount: filters.minTotalAmount ?? undefined,
-      minSuccessfulAmount: filters.minSuccessfulAmount ?? undefined,
-      minIndexCount: filters.minIndexCount ?? undefined,
-      minProductCount: filters.minProductCount ?? undefined,
-      sortBy: sortBy.value,
-      sortDir: sortDir.value,
-    })
-    tableData.value = res.data.list || []
-    total.value = res.data.total || 0
-    summary.value = res.data.summary || {}
+    const response = await getSiteOrderRanking(rankingParams(appliedFilters.value, page.value, size.value, sortBy.value, sortOrder.value))
+    if (currentRequest !== requestId) return
+    rows.value = response.data.list || []
+    total.value = Number(response.data.total || 0)
+  } catch {
+    if (currentRequest !== requestId) return
+    rows.value = []
+    total.value = 0
+    loadFailed.value = true
   } finally {
-    loading.value = false
+    if (currentRequest === requestId) loading.value = false
   }
 }
 
-function handleSearch() {
+function search() {
+  appliedFilters.value = { ...filters, siteDateRange: [...(filters.siteDateRange || [])], orderDateRange: [...(filters.orderDateRange || [])] }
   page.value = 1
-  fetchData()
+  load()
 }
-
-function handleSizeChange(value) {
-  size.value = value
-  page.value = 1
-  fetchData()
-}
-
-function handleSortChange({ prop, order }) {
-  sortBy.value = order ? prop : 'deduplicated_orders'
-  sortDir.value = order === 'ascending' ? 'asc' : 'desc'
-  page.value = 1
-  fetchData()
-}
-
-function resetFilters() {
-  Object.assign(filters, defaultFilters())
-  sortBy.value = 'deduplicated_orders'
-  sortDir.value = 'desc'
-  page.value = 1
-  fetchData()
-}
-
 async function handleExport() {
   exporting.value = true
   try {
-    const res = await exportSiteOrderRanking({
-      userGroup: filters.userGroup || undefined,
-      startDate: filters.dateRange?.[0] || undefined,
-      endDate: filters.dateRange?.[1] || undefined,
-      domain: filters.domain.trim() || undefined,
-      adminName: filters.adminName.trim() || undefined,
-      themeName: filters.themeName.trim() || undefined,
-      minOrders: filters.minOrders ?? undefined,
-      minSuccessfulOrders: filters.minSuccessfulOrders ?? undefined,
-      minTotalAmount: filters.minTotalAmount ?? undefined,
-      minSuccessfulAmount: filters.minSuccessfulAmount ?? undefined,
-      minIndexCount: filters.minIndexCount ?? undefined,
-      minProductCount: filters.minProductCount ?? undefined,
-      sortBy: sortBy.value,
-      sortDir: sortDir.value,
-    })
-    const disposition = res.headers?.['content-disposition'] || ''
-    const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
-    const fileName = encodedName ? decodeURIComponent(encodedName) : `站点排行-${new Date().toISOString().slice(0, 10)}.xlsx`
-    const url = URL.createObjectURL(res.data)
+    const params = rankingParams(appliedFilters.value, page.value, size.value, sortBy.value, sortOrder.value)
+    const response = await exportSiteOrderRanking(params)
+    const disposition = response.headers?.['content-disposition'] || ''
+    const match = disposition.match(/filename\*=UTF-8''([^;]+)/i)
+    let fileName = match ? decodeURIComponent(match[1]) : `站点排行-${new Date().toISOString().slice(0, 10)}.xlsx`
+    const url = URL.createObjectURL(new Blob([response.data]))
     const link = document.createElement('a')
     link.href = url
     link.download = fileName
     document.body.appendChild(link)
     link.click()
     link.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-    ElMessage.success('导出完成')
+    URL.revokeObjectURL(url)
+    ElMessage.success('导出成功')
+  } catch {
+    ElMessage.error('导出失败，请重试')
   } finally {
     exporting.value = false
   }
 }
-
-onMounted(async () => {
-  await loadSiteGroups()
-  await fetchData()
-})
+function reset() {
+  Object.assign(filters, defaults())
+  appliedFilters.value = defaults()
+  page.value = 1
+  tableRef.value?.sort('total_orders', 'descending')
+}
+function changeSort({ prop, order }) {
+  sortBy.value = order ? prop : 'total_orders'
+  sortOrder.value = order === 'ascending' ? 'asc' : 'desc'
+  page.value = 1
+  load()
+}
+function changeSize() {
+  page.value = 1
+  load()
+}
+onMounted(() => { loadSiteGroups(); load() })
 </script>
 
 <style scoped>
-.ranking-filter { margin-bottom: 16px; }
-.ranking-filter :deep(.el-input), .ranking-filter :deep(.el-select) { width: 165px; }
-.ranking-filter .date-filter :deep(.el-date-editor) { width: 260px; }
-.ranking-filter .mini-input { width: 118px; }
-.ranking-summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 11px; margin: 16px 0; }
-.summary-item { position: relative; overflow: hidden; padding: 15px 16px; border: 1px solid var(--cf-line-soft); border-radius: 12px; background: #fafbfc; }
-.summary-item::after { position: absolute; top: -20px; right: -18px; width: 62px; height: 62px; border-radius: 50%; background: currentColor; opacity: .06; content: ''; }
-.summary-item span, .summary-item small { display: block; }
-.summary-item span { color: var(--cf-muted); font-size: 11px; }
-.summary-item strong { display: block; margin: 8px 0 5px; color: var(--cf-ink); font-size: 20px; letter-spacing: -.035em; }
-.summary-item small { color: var(--cf-subtle); font-size: 9px; }
-.summary-item.blue { color: var(--cf-blue); }
-.summary-item.green { color: var(--cf-green); }
-.summary-item.violet { color: var(--cf-violet); }
-.summary-item.amber { color: #d79a36; }
-@media (max-width: 1100px) { .ranking-summary { grid-template-columns: repeat(3, 1fr); } }
-@media (max-width: 720px) {
-  .ranking-summary { grid-template-columns: repeat(2, 1fr); }
-  .ranking-filter :deep(.el-input), .ranking-filter :deep(.el-select), .ranking-filter .date-filter :deep(.el-date-editor) { width: 100%; }
-}
+.ranking-workspace { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.filter-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 20px; }
+.filter-grid :deep(.el-select), .filter-grid :deep(.el-date-editor) { width: 100%; min-width: 0; }
+.filter-actions { display: flex; gap: 8px; }
+.filter-actions :deep(.el-button + .el-button) { margin-left: 0; }
+.ranking-note { margin: 0 0 16px; color: var(--cf-muted); font-size: 13px; line-height: 1.8; }
+.load-error { margin-bottom: 16px; }
+.pagination { display: flex; justify-content: flex-end; margin-top: 24px; overflow-x: auto; }
+@media (max-width: 1100px) { .filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .filter-grid { grid-template-columns: minmax(0, 1fr); } }
 </style>

@@ -98,11 +98,22 @@
 
           <template v-if="canUseOrder">
             <div class="section-title order-title"><strong>订单同步</strong><span>按分组维护支付平台连接</span></div>
-            <div class="config-grid">
+            <template v-if="canEditC4ChannelConfig">
+              <div class="config-grid">
+                <el-form-item label="使用 C4PartyPay 获取通道"><el-switch v-model="form.c4ChannelApi.enabled" /></el-form-item>
+              </div>
+              <div v-if="form.c4ChannelApi.enabled" class="config-grid">
+                <el-form-item label="C4PartyPay 平台账号"><el-input v-model="form.c4ChannelApi.account" autocomplete="off" /></el-form-item>
+                <el-form-item label="C4PartyPay 平台密码"><el-input v-model="form.c4ChannelApi.password" type="password" show-password autocomplete="new-password" /></el-form-item>
+                <el-form-item label="首次同步起始日期"><el-date-picker v-model="form.c4ChannelApi.startDate" type="date" value-format="YYYY-MM-DD" placeholder="留空从首次同步当天开始" /></el-form-item>
+              </div>
+            </template>
+            <div v-if="!form.c4ChannelApi.enabled" class="config-grid">
               <el-form-item label="补充支付通道"><el-switch v-model="form.orderStrategy.enrichPaymentChannel" :disabled="!canEditOrderConfig" /></el-form-item>
               <el-form-item label="通道 Admin API 地址"><el-input v-model="form.orderStrategy.channelApiBaseUrl" :disabled="!canEditOrderConfig" placeholder="留空复用站点 Admin API 地址" /></el-form-item>
             </div>
-            <el-alert title="订单仍由各组支付平台同步；Admin API 复用站点账号自动登录，仅按域名和商户订单号补充通道，不新增或替换订单。" type="info" :closable="false" />
+            <el-alert v-if="form.c4ChannelApi.enabled" title="C4PartyPay 按时间增量拉取，只为「收入参数 → C4PartyPay 通道同步商户」名单中的匹配订单更新通道。各组原支付平台仍负责同步订单。" type="info" :closable="false" />
+            <el-alert v-else title="订单仍由各组支付平台同步；Admin API 复用站点账号自动登录，仅按域名和商户订单号补充通道，不新增或替换订单。" type="info" :closable="false" />
             <el-empty v-if="!siteGroups.length" :image-size="52" description="暂无站点分组" />
             <div v-else class="payment-grid">
               <section v-for="item in siteGroups" :key="item.user_group" class="payment-panel">
@@ -148,6 +159,7 @@ const canTriggerSite = computed(() => user.hasPermission('crawler:site:start'))
 const canTriggerIndex = computed(() => user.hasPermission('crawler:collect:start'))
 const canTriggerOrder = computed(() => user.hasPermission('crawler:order:start'))
 const canEditOrderConfig = computed(() => user.hasPermission('crawler:order:config'))
+const canEditC4ChannelConfig = computed(() => canEditOrderConfig.value && (user.userInfo?.roles || []).some(role => String(role).toUpperCase() === 'ROLE_ADMIN'))
 const canEditSiteConfig = computed(() => canTriggerSite.value || user.hasPermission('crawler:site:config:update'))
 const canUseSite = computed(() => canTriggerSite.value || canTriggerIndex.value)
 const canUseOrder = computed(() => canTriggerOrder.value || canEditOrderConfig.value || user.hasPermission('crawler:order:view'))
@@ -170,6 +182,7 @@ const form = reactive({
   adminApi: { baseUrl: '', username: '', password: '', verifySsl: true },
   siteStrategy: { skipSiteCheck: true, fetchAdminLoginUrl: false, filterBuiltOnly: false, pageSize: 100 },
   paymentApis: {},
+  c4ChannelApi: { enabled: false, account: '', password: '', startDate: '' },
   orderStrategy: { enrichPaymentChannel: true, channelApiBaseUrl: 'http://216.152.147.6', initialOrderId: '0', pageSize: 100, filterCardNumberExclude: [] },
 })
 const configSnapshot = () => JSON.stringify({ form, excludedCardsText: excludedCardsText.value })
@@ -194,6 +207,7 @@ async function loadConfig() {
     form.paymentApis[group] = { baseUrl: '', account: '', password: '', verifySsl: true, ...(config[`paymentApi${group}`] || {}) }
   }
   Object.assign(form.orderStrategy, config.orderStrategy || {})
+  Object.assign(form.c4ChannelApi, config.c4ChannelApi || {})
   form.orderStrategy.pageSize = Number(form.orderStrategy.pageSize || 100)
   excludedCardsText.value = (form.orderStrategy.filterCardNumberExclude || []).join('\n')
   activeGroups.value = overviewResult.status === 'fulfilled' ? overviewResult.value.data?.activeByScope || {} : {}
@@ -205,10 +219,12 @@ async function saveConfig() {
   if (canEditSiteConfig.value && (!form.adminApi.baseUrl || !/^https?:\/\//i.test(form.adminApi.baseUrl.trim()))) return ElMessage.error('Admin API 地址必须以 http:// 或 https:// 开头')
   if (canEditSiteConfig.value && (Number(form.siteStrategy.pageSize) < 20 || Number(form.siteStrategy.pageSize) > 500)) return ElMessage.error('站点分页大小必须在 20 到 500 之间')
   if (canEditOrderConfig.value && (Number(form.orderStrategy.pageSize) < 20 || Number(form.orderStrategy.pageSize) > 500)) return ElMessage.error('订单分页大小必须在 20 到 500 之间')
+  if (canEditC4ChannelConfig.value && form.c4ChannelApi.enabled && (!form.c4ChannelApi.account.trim() || !form.c4ChannelApi.password)) return ElMessage.error('请填写 C4PartyPay 平台账号和密码')
   saving.value = true
   try {
     const payload = {}
     if (canEditSiteConfig.value) Object.assign(payload, { adminApi: form.adminApi, siteStrategy: form.siteStrategy })
+    if (canEditC4ChannelConfig.value) payload.c4ChannelApi = { ...form.c4ChannelApi, startDate: form.c4ChannelApi.startDate || '' }
     if (canEditOrderConfig.value) {
       form.orderStrategy.filterCardNumberExclude = excludedCardsText.value.split(/\n|,/).map(item => item.trim()).filter(Boolean)
       payload.orderStrategy = form.orderStrategy

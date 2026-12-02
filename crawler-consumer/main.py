@@ -20,7 +20,7 @@ from loguru import logger
 from config import RABBITMQ_USER, RABBITMQ_PASS, RABBITMQ_HOST, RABBITMQ_PORT
 from consumers.site_consumer import SiteConsumer
 from consumers.order_consumer import OrderConsumer
-from consumers.product_consumer import ProductConsumer
+from consumers.site_behavior_consumer import SiteBehaviorConsumer
 
 load_dotenv()
 
@@ -43,9 +43,8 @@ def main():
 
     site = SiteConsumer(RABBITMQ_URL)
     order = OrderConsumer(RABBITMQ_URL)
-    product = ProductConsumer(RABBITMQ_URL)
 
-    consumers = [site, order, product]
+    consumers = [site, order, SiteBehaviorConsumer(RABBITMQ_URL)]
     stop_event = Event()
 
     def request_stop(signum=None, frame=None):

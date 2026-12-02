@@ -56,6 +56,8 @@ test('overview surfaces commission totals and explains their composition', async
   assert.doesNotMatch(overview, /customer_country_breakdown/)
   assert.match(overview, /普通 \{\{ formatCommission\(row\.regular_commission_rmb\) \}\}/)
   assert.match(overview, /批量 \{\{ formatCommission\(row\.batch_site_commission_rmb\) \}\}/)
+  assert.match(overview, /特殊通道 \{\{ formatCommission\(row\.special_channel_commission_rmb\) \}\}/)
+  assert.match(overview, /小组特殊通道提成', value: formatCommission\(row\.leader_special_channel_commission_rmb\)/)
   assert.match(overview, /小组 \{\{ formatCommission\(row\.leader_commission_rmb\) \}\}/)
   assert.match(overview, /个人 \{\{ formatCommission\(row\.leader_personal_commission_rmb\) \}\}/)
   assert.match(overview, /personalDetails/)
@@ -80,4 +82,34 @@ test('personal and leader performance use all-site conversion metrics and admin-
   assert.match(overview, /row\.hundred_site_conversion_rate/)
   assert.match(overview, /const canViewLeaderSummary = computed\(\(\) => isAdmin\.value\)/)
   assert.doesNotMatch(overview, /canViewLeaderSummary[\s\S]{0,120}ROLE_OPERATOR/)
+})
+
+test('overview shows RMB, separate batch rates, synced order counts and an admin server summary', async () => {
+  const overview = await readFile(new URL('../src/views/dashboard/Overview.vue', import.meta.url), 'utf8')
+  assert.equal((overview.match(/回款后成功金额（RMB）.*row\.recovered_successful_amount_rmb/g) || []).length, 3)
+  assert.match(overview, /批量百站转化率.*row\.batch_hundred_site_conversion_rate/)
+  assert.match(overview, /特殊通道有效去重订单', value: formatNumber\(row\.synced_special_channel_orders\)/)
+  assert.match(overview, /特殊通道入账订单', value: formatNumber\(row\.special_channel_orders\)/)
+  assert.match(overview, /v-if="isAdmin" label="服务器订单" name="servers"/)
+  assert.match(overview, /server_order_summary/)
+  assert.doesNotMatch(overview, /server_btkey|bt_password|ssh_config/)
+})
+
+test('personal and monthly columns enable local sorting without changing the default order', async () => {
+  const overview = await readFile(new URL('../src/views/dashboard/Overview.vue', import.meta.url), 'utf8')
+  for (const [tab, textFields, numericFields] of [
+    ['personal', ['user_group', 'real_name'], [
+      'site_count', 'valid_deduplicated_orders', 'order_conversion_rate', 'site_conversion_rate',
+      'hundred_site_conversion_rate', 'batch_hundred_site_conversion_rate', 'successful_amount',
+      'recovered_successful_amount', 'recovered_successful_amount_rmb', 'total_member_commission_rmb',
+    ]],
+    ['monthly', ['site_month', 'user_group', 'real_name'], [
+      'site_count', 'valid_deduplicated_orders', 'order_conversion_rate', 'successful_amount', 'recovered_successful_amount_rmb',
+    ]],
+  ]) {
+    const pane = overview.split(`name="${tab}">`)[1].split('</el-tab-pane>')[0]
+    for (const field of textFields) assert.match(pane, new RegExp(`prop="${field}"[^>]* sortable`))
+    for (const field of numericFields) assert.ok(pane.includes(`revenueNumericSort('${field}'`))
+    assert.doesNotMatch(pane, /default-sort|sortable="custom"/)
+  }
 })

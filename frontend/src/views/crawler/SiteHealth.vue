@@ -6,11 +6,20 @@
       description="站点健康状态：检测访问状态、错误页面、空白页面及 WordPress 关键图片"
     >
       <template #actions>
-        <el-button v-if="canConfigure" @click="openSettings">检查策略</el-button>
-        <el-button :loading="loading" @click="refreshAll">刷新</el-button>
+        <el-button v-if="canConfigure && activeView === 'health'" @click="openSettings">检查策略</el-button>
+        <el-button v-if="activeView === 'health'" :loading="loading" @click="refreshAll">刷新</el-button>
         <el-button v-if="canTrigger" type="primary" :loading="triggering" @click="runCheck">立即检查</el-button>
       </template>
     </PageHeader>
+    <p v-if="checkMessage" role="status">{{ checkMessage }}</p>
+
+    <el-tabs v-model="activeView" aria-label="站点健康检查视图">
+      <el-tab-pane label="健康状态" name="health" />
+      <el-tab-pane label="质量初筛" name="quality" />
+    </el-tabs>
+
+    <SiteQualityPanel v-if="activeView === 'quality'" :refresh-key="qualityRefreshKey" :can-configure="canConfigure" />
+    <template v-else>
 
     <section class="summary-grid" aria-label="健康检查统计">
       <StatCard
@@ -34,6 +43,7 @@
         tone="red"
         icon="WarningFilled"
       />
+      <StatCard label="待复核" :value="summary.review || 0" note="探测结果需要人工确认" tone="neutral" icon="WarningFilled" />
       <StatCard label="最近检查" tone="neutral" icon="Clock">
         <template #value>
           <span class="summary-time">{{ formatBeijingDateTime(summary.lastCheckedAt, '暂无记录') }}</span>
@@ -46,6 +56,7 @@
       <FilterBar class="health-filters">
         <el-select v-model="filters.status" aria-label="检查状态" clearable placeholder="全部状态" @change="search">
           <el-option label="正常" value="HEALTHY" /><el-option label="异常" value="UNHEALTHY" />
+          <el-option label="待复核" value="REVIEW" />
         </el-select>
         <el-select v-model="filters.reason" aria-label="检查结果" clearable filterable placeholder="全部检查结果" @change="search">
           <el-option v-for="reason in filterOptions.reasons" :key="reason" :label="reason" :value="reason" />
@@ -90,6 +101,7 @@
       </el-table>
       <el-pagination class="health-pagination" v-model:current-page="page" v-model:page-size="size" :total="total" :page-sizes="[20, 50, 100]" layout="total, sizes, prev, pager, next" @current-change="load" @size-change="resize" />
     </DataPanel>
+    </template>
 
     <el-dialog v-model="settingsVisible" title="站点健康检查策略" width="min(620px, 94vw)">
       <el-form label-width="150px">
@@ -103,7 +115,7 @@
         <el-form-item label="同服务器间隔（秒）"><el-input-number v-model="settings.sameServerDelaySeconds" :min="0" :max="60" /></el-form-item>
         <el-form-item label="连接超时（秒）"><el-input-number v-model="settings.connectTimeoutSeconds" :min="1" :max="60" /></el-form-item>
         <el-form-item label="请求超时（秒）"><el-input-number v-model="settings.requestTimeoutSeconds" :min="2" :max="120" /></el-form-item>
-        <el-form-item label="最小页面长度"><el-input-number v-model="settings.minimumBodyLength" :min="0" :max="100000" /></el-form-item>
+        <el-form-item label="页面长度复核阈值"><el-input-number v-model="settings.minimumBodyLength" :min="0" :max="100000" /></el-form-item>
         <el-form-item label="无异常也发汇总"><el-switch v-model="settings.notifyEveryRun" /></el-form-item>
       </el-form>
       <template #footer><el-button @click="settingsVisible=false">取消</el-button><el-button type="primary" :loading="saving" @click="saveSettings">保存</el-button></template>
@@ -112,22 +124,28 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { getSiteHealth, getSiteHealthConfig, getSiteHealthFilters, getSiteHealthSummary, triggerSiteHealth, updateSiteHealthConfig } from '@/api/crawler'
+import SiteQualityPanel from './SiteQualityPanel.vue'
+import { getSiteHealth, getSiteHealthConfig, getSiteHealthFilters, getSiteHealthSummary, getSiteHealthTask, triggerSiteHealth, updateSiteHealthConfig } from '@/api/crawler'
 import { useUserStore } from '@/store/user'
 import { formatBeijingDateTime } from '@/utils/dateTime'
 
 const userStore = useUserStore()
 const canTrigger = computed(() => (userStore.userInfo?.roles || []).includes('ROLE_ADMIN'))
 const canConfigure = computed(() => userStore.hasPermission('crawler:schedule:update'))
+const activeView = ref('health')
+const qualityRefreshKey = ref(0)
 const loading = ref(false)
 const triggering = ref(false)
+const checkMessage = ref('')
+let checkTimer
+let disposed = false
 const rows = ref([])
 const total = ref(0)
 const page = ref(1)
 const size = ref(20)
-const summary = reactive({ total: 0, healthy: 0, unhealthy: 0, lastCheckedAt: null })
+const summary = reactive({ total: 0, healthy: 0, unhealthy: 0, review: 0, lastCheckedAt: null })
 const filters = reactive({ status: '', reason: '', userGroup: '', adminName: '', keyword: '' })
 const filterOptions = reactive({ userGroups: [], adminNames: [], reasons: [] })
 const hasFilters = computed(() => Object.values(filters).some(value => String(value || '').trim()))
@@ -153,7 +171,7 @@ async function loadSummary() {
   const requestId = ++summaryRequestId
   const overview = await getSiteHealthSummary({ ...filters })
   if (requestId !== summaryRequestId) return
-  Object.assign(summary, { total: 0, healthy: 0, unhealthy: 0, lastCheckedAt: null }, overview.data || {})
+  Object.assign(summary, { total: 0, healthy: 0, unhealthy: 0, review: 0, lastCheckedAt: null }, overview.data || {})
   if (!Number(summary.total)) summary.lastCheckedAt = null
 }
 async function refresh() { await Promise.all([load(), loadSummary()]) }
@@ -180,8 +198,8 @@ function normalizeRow(row = {}) {
     checkedAt: row.checkedAt ?? row.checked_at,
   }
 }
-function statusLabel(status) { return ({ HEALTHY: '正常', UNHEALTHY: '异常' })[status] || '未知' }
-function statusTone(status) { return ({ HEALTHY: 'success', UNHEALTHY: 'danger' })[status] || 'info' }
+function statusLabel(status) { return ({ HEALTHY: '正常', UNHEALTHY: '异常', REVIEW: '待复核' })[status] || '未知' }
+function statusTone(status) { return ({ HEALTHY: 'success', UNHEALTHY: 'danger', REVIEW: 'warning' })[status] || 'info' }
 async function loadFilterOptions() {
   const res = await getSiteHealthFilters()
   Object.assign(filterOptions, res.data || {})
@@ -189,9 +207,31 @@ async function loadFilterOptions() {
 async function runCheck() {
   triggering.value = true
   try {
-    await triggerSiteHealth()
-    ElMessage.success('站点健康检查已启动，可在任务历史查看实时进度')
-  } finally { triggering.value = false }
+    const { data } = await triggerSiteHealth()
+    if (disposed) return
+    checkMessage.value = '等待站点健康检查'
+    checkTimer = setTimeout(() => pollCheck(data.task_id), 1000)
+  } catch {
+    triggering.value = false
+  }
+}
+async function pollCheck(taskId) {
+  try {
+    const { data } = await getSiteHealthTask(taskId)
+    if (disposed) return
+    checkMessage.value = data.message || '站点健康检查已结束'
+    if (['PENDING', 'RUNNING'].includes(data.status)) {
+      checkTimer = setTimeout(() => pollCheck(taskId), 1500)
+      return
+    }
+    triggering.value = false
+    qualityRefreshKey.value++
+    await refreshAll()
+  } catch {
+    if (disposed) return
+    triggering.value = false
+    checkMessage.value = '无法更新检查状态，请在任务历史查看'
+  }
 }
 function splitList(value) { return String(value || '').split(/[\n,]/).map(item => item.trim()).filter(Boolean) }
 async function openSettings() {
@@ -213,6 +253,10 @@ async function saveSettings() {
   } finally { saving.value = false }
 }
 onMounted(refreshAll)
+onUnmounted(() => {
+  disposed = true
+  clearTimeout(checkTimer)
+})
 </script>
 
 <style scoped>
@@ -223,7 +267,7 @@ onMounted(refreshAll)
 
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--cf-space-4);
   margin-bottom: var(--cf-space-4);
 }

@@ -2,8 +2,8 @@
 import hashlib
 
 
-def source_key(base_url, username):
-    return hashlib.sha256((base_url.rstrip("/") + "\x1f" + username).encode()).hexdigest()[:32]
+def source_key(base_url, username, *scope):
+    return hashlib.sha256("\x1f".join((base_url.rstrip("/"), username, *scope)).encode()).hexdigest()[:32]
 
 
 async def refresh_channel_cache(pool, crawler, source, minimum_interval=30):

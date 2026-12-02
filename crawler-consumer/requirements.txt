@@ -4,11 +4,4 @@ aiomysql==0.2.0
 PyMySQL==1.2.3
 python-dotenv==1.0.1
 loguru==0.7.3
-psutil==7.2.2
-Scrapy==2.13.4
-Twisted==25.5.0
-redis==7.2.1
-pyOpenSSL==25.1.0
 cryptography==45.0.6
-beautifulsoup4==4.13.4
-lxml==5.4.0

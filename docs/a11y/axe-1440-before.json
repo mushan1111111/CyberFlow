@@ -1,0 +1,729 @@
+{
+  "capturedAt": "2026-10-26T23:33:26.376Z",
+  "width": 1440,
+  "results": [
+    {
+      "page": "login",
+      "route": "/login",
+      "width": 1440,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 1,
+          "targets": [
+            ".panel-copyright"
+          ],
+          "html": [
+            "<p data-v-2bf2fc29=\"\" class=\"panel-copyright\">© 2026 CyberFlow · 数据安全值得信赖</p>"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 3.05 (foreground color: #8a94a6, background color: #ffffff, font size: 9.0pt (12px), font weight: normal). Expected contrast ratio of 4.5:1"
+        }
+      ],
+      "passes": 18,
+      "incomplete": 1
+    },
+    {
+      "page": "overview",
+      "route": "/dashboard/overview",
+      "width": 1440,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 8,
+          "targets": [
+            ".cf-page-header__eyebrow",
+            ".is-amber > .cf-stat__foot[data-v-b6ba9a66=\"\"] > .cf-stat__note[data-v-b6ba9a66=\"\"]",
+            ".is-violet > .cf-stat__foot[data-v-b6ba9a66=\"\"] > .cf-stat__note[data-v-b6ba9a66=\"\"]",
+            ".is-blue > .cf-stat__foot[data-v-b6ba9a66=\"\"] > .cf-stat__note[data-v-b6ba9a66=\"\"]"
+          ],
+          "html": [
+            "<p data-v-628430e3=\"\" class=\"cf-page-header__eyebrow\">OPERATIONS CENTER</p>",
+            "<span data-v-b6ba9a66=\"\" class=\"cf-stat__note\">支付平台风控标记</span>",
+            "<span data-v-b6ba9a66=\"\" class=\"cf-stat__note\">昨日 165 笔</span>"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.2 (foreground color: #4f6bed, background color: #f5f7fb, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+        }
+      ],
+      "passes": 30,
+      "incomplete": 3
+    },
+    {
+      "page": "sites",
+      "route": "/dashboard/sites",
+      "width": 1440,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 16,
+          "targets": [
+            ".cf-page-header__eyebrow",
+            ".el-button--danger > span",
+            ".is-blue > .cf-stat__foot[data-v-b6ba9a66=\"\"] > .cf-stat__note[data-v-b6ba9a66=\"\"]",
+            ".is-green > .cf-stat__foot[data-v-b6ba9a66=\"\"] > .cf-stat__note[data-v-b6ba9a66=\"\"]"
+          ],
+          "html": [
+            "<p data-v-628430e3=\"\" class=\"cf-page-header__eyebrow\">DATA BOARD</p>",
+            "<span class=\"\">清空站点</span>",
+            "<span data-v-b6ba9a66=\"\" class=\"cf-stat__note\">当前筛选范围</span>"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.2 (foreground color: #4f6bed, background color: #f5f7fb, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+        },
+        {
+          "id": "label",
+          "impact": "critical",
+          "help": "Form elements must have labels",
+          "count": 1,
+          "targets": [
+            "#el-id-8848-23"
+          ],
+          "html": [
+            "<input type=\"text\" class=\"el-select__input\" autocomplete=\"off\" tabindex=\"0\" role=\"combobox\" readonly=\"\" spellcheck=\"false\" aria-activedescendant=\"\" aria-controls=\"el-id-8848-10\" aria-expanded=\"false\" aria-autocomplete=\"none\" aria-haspopup=\"listbox\" value=\"\" id"
+          ],
+          "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+        }
+      ],
+      "passes": 32,
+      "incomplete": 3
+    },
+    {
+      "page": "orders",
+      "route": "/dashboard/orders",
+      "width": 1440,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 16,
+          "targets": [
+            ".cf-page-header__eyebrow",
+            ".el-button--danger > span",
+            ".is-blue > .cf-stat__foot[data-v-b6ba9a66=\"\"] > .cf-stat__note[data-v-b6ba9a66=\"\"]",
+            ".is-green > .cf-stat__foot[data-v-b6ba9a66=\"\"] > .cf-stat__note[data-v-b6ba9a66=\"\"]"
+          ],
+          "html": [
+            "<p data-v-628430e3=\"\" class=\"cf-page-header__eyebrow\">DATA BOARD</p>",
+            "<span class=\"\">清空全部状态</span>",
+            "<span data-v-b6ba9a66=\"\" class=\"cf-stat__note\">当前筛选全部结果</span>"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.2 (foreground color: #4f6bed, background color: #f5f7fb, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+        },
+        {
+          "id": "label",
+          "impact": "critical",
+          "help": "Form elements must have labels",
+          "count": 1,
+          "targets": [
+            "#el-id-4647-59"
+          ],
+          "html": [
+            "<input type=\"text\" class=\"el-select__input\" autocomplete=\"off\" tabindex=\"0\" role=\"combobox\" readonly=\"\" spellcheck=\"false\" aria-activedescendant=\"\" aria-controls=\"el-id-4647-43\" aria-expanded=\"false\" aria-autocomplete=\"none\" aria-haspopup=\"listbox\" value=\"\" id"
+          ],
+          "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+        }
+      ],
+      "passes": 33,
+      "incomplete": 3
+    },
+    {
+      "page": "products",
+      "route": "/dashboard/products",
+      "width": 1440,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 8,
+          "targets": [
+            ".cf-page-header__eyebrow",
+            ".el-table__row:nth-child(1) > .el-table_1_column_5.is-center > .cell > .el-tag--success.el-tag--small.el-tag--light > .el-tag__content",
+            ".el-table__row--striped.el-table__row:nth-child(2) > .el-table_1_column_5.is-center > .cell > .el-tag--success.el-tag--small.el-tag--light > .el-tag__content",
+            ".el-table__row:nth-child(3) > .el-table_1_column_5.is-center > .cell > .el-tag--success.el-tag--small.el-tag--light > .el-tag__content"
+          ],
+          "html": [
+            "<p data-v-628430e3=\"\" class=\"cf-page-header__eyebrow\">PRODUCT WORKSPACE</p>",
+            "<span class=\"el-tag__content\">主产品</span>",
+            "<span class=\"el-tag__content\">主产品</span>"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.2 (foreground color: #4f6bed, background color: #f5f7fb, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+        },
+        {
+          "id": "image-alt",
+          "impact": "critical",
+          "help": "Images must have alternative text",
+          "count": 7,
+          "targets": [
+            ".el-table__row:nth-child(1) > .el-table_1_column_2 > .cell > .product-cell[data-v-8300ec67=\"\"] > .el-image.product-image[data-v-8300ec67=\"\"] > img",
+            ".el-table__row--striped.el-table__row:nth-child(2) > .el-table_1_column_2 > .cell > .product-cell[data-v-8300ec67=\"\"] > .el-image.product-image[data-v-8300ec67=\"\"] > img",
+            ".el-table__row:nth-child(3) > .el-table_1_column_2 > .cell > .product-cell[data-v-8300ec67=\"\"] > .el-image.product-image[data-v-8300ec67=\"\"] > img",
+            ".el-table__row--striped.el-table__row:nth-child(4) > .el-table_1_column_2 > .cell > .product-cell[data-v-8300ec67=\"\"] > .el-image.product-image[data-v-8300ec67=\"\"] > img"
+          ],
+          "html": [
+            "<img src=\"https://cdn11.bigcommerce.com/s-7d0a2/images/stencil/original/products/3172/87941/hape-quadrilla-sonic-playground-1__79169.1784167141.jpg?c=2\" class=\"el-image__inner el-image__preview\" style=\"object-fit: cover;\">",
+            "<img src=\"https://cdn11.bigcommerce.com/s-7d0a2/images/stencil/original/products/6619/80107/kor_6619_00__89614.1783317281.jpg?c=2\" class=\"el-image__inner el-image__preview\" style=\"object-fit: cover;\">",
+            "<img src=\"https://cdn11.bigcommerce.com/s-7d0a2/images/stencil/original/products/7115/89604/polarb-doll-feeding-set-1__99595.1784170585.jpg?c=2\" class=\"el-image__inner el-image__preview\" style=\"object-fit: cover;\">"
+          ],
+          "summary": "Fix any of the following:\n  Element does not have an alt attribute\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+        },
+        {
+          "id": "label",
+          "impact": "critical",
+          "help": "Form elements must have labels",
+          "count": 1,
+          "targets": [
+            "#el-id-9019-35"
+          ],
+          "html": [
+            "<input type=\"text\" class=\"el-select__input\" autocomplete=\"off\" tabindex=\"0\" role=\"combobox\" readonly=\"\" spellcheck=\"false\" aria-activedescendant=\"\" aria-controls=\"el-id-9019-3\" aria-expanded=\"false\" aria-autocomplete=\"none\" aria-haspopup=\"listbox\" value=\"\" id="
+          ],
+          "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+        }
+      ],
+      "passes": 30,
+      "incomplete": 3
+    },
+    {
+      "page": "site-health",
+      "route": "/dashboard/site-health",
+      "width": 1440,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 35,
+          "targets": [
+            ".cf-page-header__eyebrow",
+            ".is-blue > .cf-stat__foot[data-v-b6ba9a66=\"\"] > .cf-stat__note[data-v-b6ba9a66=\"\"]",
+            ".is-green > .cf-stat__foot[data-v-b6ba9a66=\"\"] > .cf-stat__note[data-v-b6ba9a66=\"\"]",
+            ".is-red > .cf-stat__foot[data-v-b6ba9a66=\"\"] > .cf-stat__note[data-v-b6ba9a66=\"\"]"
+          ],
+          "html": [
+            "<p data-v-628430e3=\"\" class=\"cf-page-header__eyebrow\">DATA BOARD</p>",
+            "<span data-v-b6ba9a66=\"\" class=\"cf-stat__note\">全部站点</span>",
+            "<span data-v-b6ba9a66=\"\" class=\"cf-stat__note\">最近一次检查结果</span>"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.2 (foreground color: #4f6bed, background color: #f5f7fb, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+        },
+        {
+          "id": "label",
+          "impact": "critical",
+          "help": "Form elements must have labels",
+          "count": 5,
+          "targets": [
+            "#el-id-1278-20",
+            "#el-id-1278-21",
+            "#el-id-1278-22",
+            "#el-id-1278-23"
+          ],
+          "html": [
+            "<input type=\"text\" class=\"el-select__input\" autocomplete=\"off\" tabindex=\"0\" role=\"combobox\" readonly=\"\" spellcheck=\"false\" aria-activedescendant=\"\" aria-controls=\"el-id-1278-3\" aria-expanded=\"false\" aria-autocomplete=\"none\" aria-haspopup=\"listbox\" value=\"\" id=",
+            "<input type=\"text\" class=\"el-select__input\" autocomplete=\"off\" tabindex=\"0\" role=\"combobox\" spellcheck=\"false\" aria-activedescendant=\"\" aria-controls=\"el-id-1278-7\" aria-expanded=\"false\" aria-autocomplete=\"none\" aria-haspopup=\"listbox\" value=\"\" id=\"el-id-1278-",
+            "<input type=\"text\" class=\"el-select__input\" autocomplete=\"off\" tabindex=\"0\" role=\"combobox\" readonly=\"\" spellcheck=\"false\" aria-activedescendant=\"\" aria-controls=\"el-id-1278-9\" aria-expanded=\"false\" aria-autocomplete=\"none\" aria-haspopup=\"listbox\" value=\"\" id="
+          ],
+          "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+        }
+      ],
+      "passes": 32,
+      "incomplete": 3
+    },
+    {
+      "page": "categories",
+      "route": "/categories",
+      "width": 1440,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 24,
+          "targets": [
+            ".cf-page-header__eyebrow",
+            ".el-table__row:nth-child(1) > .el-table_1_column_2 > .cell > .el-tag.el-tag--success.el-tag--light > .el-tag__content",
+            ".el-table__row:nth-child(2) > .el-table_1_column_2 > .cell > .el-tag.el-tag--success.el-tag--light > .el-tag__content",
+            ".el-table__row--level-0.el-table__row:nth-child(3) > .el-table_1_column_2 > .cell > .el-tag.el-tag--success.el-tag--light > .el-tag__content"
+          ],
+          "html": [
+            "<p data-v-628430e3=\"\" class=\"cf-page-header__eyebrow\">PRODUCT</p>",
+            "<span class=\"el-tag__content\">启用</span>",
+            "<span class=\"el-tag__content\">启用</span>"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.2 (foreground color: #4f6bed, background color: #f5f7fb, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+        }
+      ],
+      "passes": 29,
+      "incomplete": 3
+    },
+    {
+      "page": "sync",
+      "route": "/crawler/site",
+      "width": 1440,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 2,
+          "targets": [
+            ".cf-page-header__eyebrow",
+            ".el-button--success > span"
+          ],
+          "html": [
+            "<p data-v-628430e3=\"\" class=\"cf-page-header__eyebrow\">DATA SYNC</p>",
+            "<span class=\"\">立即更新收录</span>"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.2 (foreground color: #4f6bed, background color: #f5f7fb, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+        }
+      ],
+      "passes": 24,
+      "incomplete": 3
+    },
+    {
+      "page": "revenue",
+      "route": "/crawler/revenue-config",
+      "width": 1440,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 3,
+          "targets": [
+            ".cf-page-header__eyebrow",
+            "div[data-v-10566b58=\"\"]:nth-child(4) > small",
+            "div[data-v-10566b58=\"\"]:nth-child(5) > small"
+          ],
+          "html": [
+            "<p data-v-628430e3=\"\" class=\"cf-page-header__eyebrow\">DATA SYNC</p>",
+            "<small data-v-10566b58=\"\">≤3万 / ≤8万 / &gt;8万</small>",
+            "<small data-v-10566b58=\"\">&lt;5万 / 5–15万 / &gt;15万</small>"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.2 (foreground color: #4f6bed, background color: #f5f7fb, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+        }
+      ],
+      "passes": 27,
+      "incomplete": 2
+    },
+    {
+      "page": "history",
+      "route": "/crawler/history",
+      "width": 1440,
+      "violations": [
+        {
+          "id": "aria-progressbar-name",
+          "impact": "serious",
+          "help": "ARIA progressbar nodes must have an accessible name",
+          "count": 20,
+          "targets": [
+            ".el-table__row:nth-child(1) > .el-table_1_column_4 > .cell > .el-progress.el-progress--line[role=\"progressbar\"]",
+            ".el-table__row--striped.el-table__row:nth-child(2) > .el-table_1_column_4 > .cell > .is-success.el-progress.el-progress--line",
+            ".el-table__row:nth-child(3) > .el-table_1_column_4 > .cell > .is-success.el-progress.el-progress--line",
+            ".el-table__row--striped.el-table__row:nth-child(4) > .el-table_1_column_4 > .cell > .is-success.el-progress.el-progress--line"
+          ],
+          "html": [
+            "<div data-v-ca3fabb1=\"\" class=\"el-progress el-progress--line\" role=\"progressbar\" aria-valuenow=\"80\" aria-valuemin=\"0\" aria-valuemax=\"100\">",
+            "<div data-v-ca3fabb1=\"\" class=\"el-progress el-progress--line is-success\" role=\"progressbar\" aria-valuenow=\"100\" aria-valuemin=\"0\" aria-valuemax=\"100\">",
+            "<div data-v-ca3fabb1=\"\" class=\"el-progress el-progress--line is-success\" role=\"progressbar\" aria-valuenow=\"100\" aria-valuemin=\"0\" aria-valuemax=\"100\">"
+          ],
+          "summary": "Fix any of the following:\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute"
+        },
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 43,
+          "targets": [
+            ".cf-page-header__eyebrow",
+            ".is-blue > .cf-stat__foot[data-v-b6ba9a66=\"\"] > .cf-stat__note[data-v-b6ba9a66=\"\"]",
+            ".is-green > .cf-stat__foot[data-v-b6ba9a66=\"\"] > .cf-stat__note[data-v-b6ba9a66=\"\"]",
+            ".is-red > .cf-stat__foot[data-v-b6ba9a66=\"\"] > .cf-stat__note[data-v-b6ba9a66=\"\"]"
+          ],
+          "html": [
+            "<p data-v-628430e3=\"\" class=\"cf-page-header__eyebrow\">DATA SYNC</p>",
+            "<span data-v-b6ba9a66=\"\" class=\"cf-stat__note\">状态自动刷新</span>",
+            "<span data-v-b6ba9a66=\"\" class=\"cf-stat__note\">已完成的任务</span>"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.2 (foreground color: #4f6bed, background color: #f5f7fb, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+        },
+        {
+          "id": "label",
+          "impact": "critical",
+          "help": "Form elements must have labels",
+          "count": 3,
+          "targets": [
+            "#el-id-5394-19",
+            "#el-id-5394-21",
+            "#el-id-5394-23"
+          ],
+          "html": [
+            "<input class=\"el-switch__input\" type=\"checkbox\" role=\"switch\" aria-checked=\"true\" aria-disabled=\"false\" name=\"\" true-value=\"true\" false-value=\"false\" id=\"el-id-5394-19\">",
+            "<input type=\"text\" class=\"el-select__input\" autocomplete=\"off\" tabindex=\"0\" role=\"combobox\" readonly=\"\" spellcheck=\"false\" aria-activedescendant=\"\" aria-controls=\"el-id-5394-4\" aria-expanded=\"false\" aria-autocomplete=\"none\" aria-haspopup=\"listbox\" value=\"\" id=",
+            "<input type=\"text\" class=\"el-select__input\" autocomplete=\"off\" tabindex=\"0\" role=\"combobox\" readonly=\"\" spellcheck=\"false\" aria-activedescendant=\"\" aria-controls=\"el-id-5394-11\" aria-expanded=\"false\" aria-autocomplete=\"none\" aria-haspopup=\"listbox\" value=\"\" id"
+          ],
+          "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+        }
+      ],
+      "passes": 32,
+      "incomplete": 3
+    },
+    {
+      "page": "schedule",
+      "route": "/crawler/schedule",
+      "width": 1440,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 10,
+          "targets": [
+            ".cf-page-header__eyebrow",
+            ".is-blue > .cf-stat__foot[data-v-b6ba9a66=\"\"] > .cf-stat__note[data-v-b6ba9a66=\"\"]",
+            ".is-green > .cf-stat__foot[data-v-b6ba9a66=\"\"] > .cf-stat__note[data-v-b6ba9a66=\"\"]",
+            ".is-red > .cf-stat__foot[data-v-b6ba9a66=\"\"] > .cf-stat__note[data-v-b6ba9a66=\"\"]"
+          ],
+          "html": [
+            "<p data-v-628430e3=\"\" class=\"cf-page-header__eyebrow\">DATA SYNC</p>",
+            "<span data-v-b6ba9a66=\"\" class=\"cf-stat__note\">状态自动刷新中</span>",
+            "<span data-v-b6ba9a66=\"\" class=\"cf-stat__note\">已完成的同步任务</span>"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.2 (foreground color: #4f6bed, background color: #f5f7fb, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+        },
+        {
+          "id": "label",
+          "impact": "critical",
+          "help": "Form elements must have labels",
+          "count": 3,
+          "targets": [
+            "#el-id-6278-4",
+            "#el-id-6278-6",
+            "#el-id-6278-8"
+          ],
+          "html": [
+            "<input class=\"el-switch__input\" type=\"checkbox\" role=\"switch\" aria-checked=\"true\" aria-disabled=\"false\" name=\"\" true-value=\"1\" false-value=\"0\" id=\"el-id-6278-4\">",
+            "<input class=\"el-switch__input\" type=\"checkbox\" role=\"switch\" aria-checked=\"true\" aria-disabled=\"false\" name=\"\" true-value=\"1\" false-value=\"0\" id=\"el-id-6278-6\">",
+            "<input class=\"el-switch__input\" type=\"checkbox\" role=\"switch\" aria-checked=\"true\" aria-disabled=\"false\" name=\"\" true-value=\"1\" false-value=\"0\" id=\"el-id-6278-8\">"
+          ],
+          "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+        }
+      ],
+      "passes": 29,
+      "incomplete": 3
+    },
+    {
+      "page": "selector",
+      "route": "/crawler/selector-template",
+      "width": 1440,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 1,
+          "targets": [
+            ".cf-page-header__eyebrow"
+          ],
+          "html": [
+            "<p data-v-628430e3=\"\" class=\"cf-page-header__eyebrow\">PRODUCT</p>"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.2 (foreground color: #4f6bed, background color: #f5f7fb, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+        },
+        {
+          "id": "label",
+          "impact": "critical",
+          "help": "Form elements must have labels",
+          "count": 1,
+          "targets": [
+            "#el-id-6016-17"
+          ],
+          "html": [
+            "<input type=\"text\" class=\"el-select__input\" autocomplete=\"off\" tabindex=\"0\" role=\"combobox\" readonly=\"\" spellcheck=\"false\" aria-activedescendant=\"\" aria-controls=\"el-id-6016-8\" aria-expanded=\"false\" aria-autocomplete=\"none\" aria-haspopup=\"listbox\" value=\"\" id="
+          ],
+          "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+        }
+      ],
+      "passes": 31,
+      "incomplete": 3
+    },
+    {
+      "page": "site-config",
+      "route": "/crawler/site-config",
+      "width": 1440,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 2,
+          "targets": [
+            ".cf-page-header__eyebrow",
+            ".is-plain.el-button--success.el-button > span"
+          ],
+          "html": [
+            "<p data-v-628430e3=\"\" class=\"cf-page-header__eyebrow\">PRODUCT</p>",
+            "<span class=\"\">批量添加</span>"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.2 (foreground color: #4f6bed, background color: #f5f7fb, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+        },
+        {
+          "id": "label",
+          "impact": "critical",
+          "help": "Form elements must have labels",
+          "count": 1,
+          "targets": [
+            "#el-id-5191-28"
+          ],
+          "html": [
+            "<input type=\"text\" class=\"el-select__input\" autocomplete=\"off\" tabindex=\"0\" role=\"combobox\" readonly=\"\" spellcheck=\"false\" aria-activedescendant=\"\" aria-controls=\"el-id-5191-17\" aria-expanded=\"false\" aria-autocomplete=\"none\" aria-haspopup=\"listbox\" value=\"\" id"
+          ],
+          "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+        }
+      ],
+      "passes": 32,
+      "incomplete": 3
+    },
+    {
+      "page": "new-site",
+      "route": "/new-site",
+      "width": 1440,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 4,
+          "targets": [
+            ".cf-page-header__eyebrow",
+            ".el-button--success > span",
+            ".el-button--primary.is-plain.el-button > span",
+            ".el-table__empty-text"
+          ],
+          "html": [
+            "<p data-v-628430e3=\"\" class=\"cf-page-header__eyebrow\">SITE BUILD</p>",
+            "<span class=\"\">批量创建</span>",
+            "<span class=\"\">查询</span>"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.2 (foreground color: #4f6bed, background color: #f5f7fb, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+        },
+        {
+          "id": "label",
+          "impact": "critical",
+          "help": "Form elements must have labels",
+          "count": 2,
+          "targets": [
+            "#el-id-9959-22",
+            "#el-id-9959-23"
+          ],
+          "html": [
+            "<input type=\"text\" class=\"el-select__input\" autocomplete=\"off\" tabindex=\"0\" role=\"combobox\" readonly=\"\" spellcheck=\"false\" aria-activedescendant=\"\" aria-controls=\"el-id-9959-3\" aria-expanded=\"false\" aria-autocomplete=\"none\" aria-haspopup=\"listbox\" value=\"\" id=",
+            "<input type=\"text\" class=\"el-select__input\" autocomplete=\"off\" tabindex=\"0\" role=\"combobox\" readonly=\"\" spellcheck=\"false\" aria-activedescendant=\"\" aria-controls=\"el-id-9959-8\" aria-expanded=\"false\" aria-autocomplete=\"none\" aria-haspopup=\"listbox\" value=\"\" id="
+          ],
+          "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+        },
+        {
+          "id": "scrollable-region-focusable",
+          "impact": "serious",
+          "help": "Scrollable region must have keyboard access",
+          "count": 1,
+          "targets": [
+            ".el-table__body-wrapper > .el-scrollbar > .el-scrollbar__wrap.el-scrollbar__wrap--hidden-default"
+          ],
+          "html": [
+            "<div class=\"el-scrollbar__wrap el-scrollbar__wrap--hidden-default\">"
+          ],
+          "summary": "Fix any of the following:\n  Element should have focusable content\n  Element should be focusable"
+        }
+      ],
+      "passes": 31,
+      "incomplete": 3
+    },
+    {
+      "page": "users",
+      "route": "/system/user",
+      "width": 1440,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 2,
+          "targets": [
+            ".cf-page-header__eyebrow",
+            ".el-tag__content"
+          ],
+          "html": [
+            "<p data-v-628430e3=\"\" class=\"cf-page-header__eyebrow\">SYSTEM</p>",
+            "<span class=\"el-tag__content\">启用</span>"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.2 (foreground color: #4f6bed, background color: #f5f7fb, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+        },
+        {
+          "id": "label",
+          "impact": "critical",
+          "help": "Form elements must have labels",
+          "count": 1,
+          "targets": [
+            "#el-id-4568-13"
+          ],
+          "html": [
+            "<input type=\"text\" class=\"el-select__input\" autocomplete=\"off\" tabindex=\"0\" role=\"combobox\" readonly=\"\" spellcheck=\"false\" aria-activedescendant=\"\" aria-controls=\"el-id-4568-3\" aria-expanded=\"false\" aria-autocomplete=\"none\" aria-haspopup=\"listbox\" value=\"\" id="
+          ],
+          "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+        }
+      ],
+      "passes": 31,
+      "incomplete": 3
+    },
+    {
+      "page": "roles",
+      "route": "/system/role",
+      "width": 1440,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 4,
+          "targets": [
+            ".cf-page-header__eyebrow",
+            ".el-table__row:nth-child(1) > .el-table_1_column_5 > .cell > .el-tag.el-tag--success.el-tag--light > .el-tag__content",
+            ".el-table__row--striped > .el-table_1_column_5 > .cell > .el-tag.el-tag--success.el-tag--light > .el-tag__content",
+            ".el-table__row:nth-child(3) > .el-table_1_column_5 > .cell > .el-tag.el-tag--success.el-tag--light > .el-tag__content"
+          ],
+          "html": [
+            "<p data-v-628430e3=\"\" class=\"cf-page-header__eyebrow\">SYSTEM</p>",
+            "<span class=\"el-tag__content\">启用</span>",
+            "<span class=\"el-tag__content\">启用</span>"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.2 (foreground color: #4f6bed, background color: #f5f7fb, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+        },
+        {
+          "id": "label",
+          "impact": "critical",
+          "help": "Form elements must have labels",
+          "count": 1,
+          "targets": [
+            "#el-id-5048-13"
+          ],
+          "html": [
+            "<input type=\"text\" class=\"el-select__input\" autocomplete=\"off\" tabindex=\"0\" role=\"combobox\" readonly=\"\" spellcheck=\"false\" aria-activedescendant=\"\" aria-controls=\"el-id-5048-3\" aria-expanded=\"false\" aria-autocomplete=\"none\" aria-haspopup=\"listbox\" value=\"\" id="
+          ],
+          "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+        }
+      ],
+      "passes": 30,
+      "incomplete": 3
+    },
+    {
+      "page": "menu",
+      "route": "/system/menu",
+      "width": 1440,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 125,
+          "targets": [
+            ".cf-page-header__eyebrow",
+            ".el-table__row--level-0.el-table__row:nth-child(1) > .el-table_1_column_7 > .cell > .el-tag--success.el-tag.el-tag--light > .el-tag__content",
+            ".el-table__row--striped.el-table__row:nth-child(9) > .el-table_1_column_2 > .cell > .el-tag--primary.el-tag.el-tag--light > .el-tag__content",
+            ".el-table__row--striped.el-table__row:nth-child(9) > .el-table_1_column_7 > .cell > .el-tag--success.el-tag.el-tag--light > .el-tag__content"
+          ],
+          "html": [
+            "<p data-v-628430e3=\"\" class=\"cf-page-header__eyebrow\">SYSTEM</p>",
+            "<span class=\"el-tag__content\">启用</span>",
+            "<span class=\"el-tag__content\">菜单</span>"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.2 (foreground color: #4f6bed, background color: #f5f7fb, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+        }
+      ],
+      "passes": 27,
+      "incomplete": 3
+    },
+    {
+      "page": "notification",
+      "route": "/system/notification",
+      "width": 1440,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 2,
+          "targets": [
+            ".cf-page-header__eyebrow",
+            ".el-table__empty-text"
+          ],
+          "html": [
+            "<p data-v-628430e3=\"\" class=\"cf-page-header__eyebrow\">SYSTEM</p>",
+            "<span class=\"el-table__empty-text\">尚未配置通知机器人</span>"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.2 (foreground color: #4f6bed, background color: #f5f7fb, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+        }
+      ],
+      "passes": 26,
+      "incomplete": 3
+    },
+    {
+      "page": "operation-log",
+      "route": "/system/log",
+      "width": 1440,
+      "violations": [
+        {
+          "id": "color-contrast",
+          "impact": "serious",
+          "help": "Elements must meet minimum color contrast ratio thresholds",
+          "count": 21,
+          "targets": [
+            ".cf-page-header__eyebrow",
+            ".el-table__row:nth-child(1) > .el-table_1_column_3 > .cell > .el-tag--success.el-tag.el-tag--light > .el-tag__content",
+            ".el-table__row:nth-child(1) > .el-table_1_column_10 > .cell > .el-tag--success.el-tag.el-tag--light > .el-tag__content",
+            ".el-table__row--striped.el-table__row:nth-child(2) > .el-table_1_column_3 > .cell > .el-tag--success.el-tag.el-tag--light > .el-tag__content"
+          ],
+          "html": [
+            "<p data-v-628430e3=\"\" class=\"cf-page-header__eyebrow\">SYSTEM</p>",
+            "<span class=\"el-tag__content\">新增</span>",
+            "<span class=\"el-tag__content\">成功</span>"
+          ],
+          "summary": "Fix any of the following:\n  Element has insufficient color contrast of 4.2 (foreground color: #4f6bed, background color: #f5f7fb, font size: 8.3pt (11px), font weight: bold). Expected contrast ratio of 4.5:1"
+        },
+        {
+          "id": "label",
+          "impact": "critical",
+          "help": "Form elements must have labels",
+          "count": 1,
+          "targets": [
+            "#el-id-4769-22"
+          ],
+          "html": [
+            "<input type=\"text\" class=\"el-select__input\" autocomplete=\"off\" tabindex=\"0\" role=\"combobox\" readonly=\"\" spellcheck=\"false\" aria-activedescendant=\"\" aria-controls=\"el-id-4769-14\" aria-expanded=\"false\" aria-autocomplete=\"none\" aria-haspopup=\"listbox\" value=\"\" id"
+          ],
+          "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+        },
+        {
+          "id": "scrollable-region-focusable",
+          "impact": "serious",
+          "help": "Scrollable region must have keyboard access",
+          "count": 1,
+          "targets": [
+            ".el-table__body-wrapper > .el-scrollbar > .el-scrollbar__wrap.el-scrollbar__wrap--hidden-default"
+          ],
+          "html": [
+            "<div class=\"el-scrollbar__wrap el-scrollbar__wrap--hidden-default\">"
+          ],
+          "summary": "Fix any of the following:\n  Element should have focusable content\n  Element should be focusable"
+        }
+      ],
+      "passes": 31,
+      "incomplete": 3
+    }
+  ]
+}

@@ -24,10 +24,8 @@ RABBITMQ_PASS = os.getenv("RABBITMQ_PASS", "admin123")
 
 # ========== 数据库连接 URL ==========
 DATABASE_URL = os.getenv("DATABASE_URL", "mysql+pymysql://root:123456@localhost:3306/cyberflow")
-SCRAPED_DB_URL = os.getenv("SCRAPED_DB_URL", "mysql+pymysql://root:123456@localhost:3306/scraped_data")
 
 # ========== Redis 连接 ==========
-REDIS_URL = os.getenv("REDIS_URL", "redis://127.0.0.1:6379/0")
 
 # ========== 平台配置（后台 payload 优先，这些值仅作本地兜底） ==========
 ADMIN_API_BASE_URL = os.getenv("ADMIN_API_BASE_URL", "")
@@ -39,13 +37,13 @@ PAYMENT_API_ACCOUNT = os.getenv("PAYMENT_API_ACCOUNT", "")
 PAYMENT_API_PASSWORD = os.getenv("PAYMENT_API_PASSWORD", "")
 
 VERIFY_SSL = os.getenv("VERIFY_SSL", "true").lower() == "true"
+LOGPILOT_INBOX = os.getenv("LOGPILOT_INBOX", "../.data/logpilot-inbox")
 
 # ========== Scrapy 项目路径（Docker 部署时可覆盖） ==========
-SCRAPY_PROJECT_PATH = os.getenv("SCRAPY_PROJECT_PATH", "")
 
 # ========== RabbitMQ Exchange 与 Queue 名称（须与 Spring Boot RabbitMQConfig 一致） ==========
 EXCHANGE_TASKS = "crawler.tasks"
 QUEUE_SITE_CRAWL = "site.crawl"
 QUEUE_ORDER_CRAWL = "order.crawl"
-QUEUE_PRODUCT_CRAWL = "product.crawl"
+QUEUE_SITE_BEHAVIOR = "site.behavior.logpilot"
 QUEUE_TASK_RESULT = "task.result"

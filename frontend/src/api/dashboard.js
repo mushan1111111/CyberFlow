@@ -27,17 +27,6 @@ export function getCharts(params) {
   return request.get('/admin/dashboard/charts', { params })
 }
 
-/**
- * 获取站点维度的订单排行（分页 + 高级筛选）。
- * @param {Object} params - { page, size, userGroup, startDate, endDate, domain, adminName,
- *                            themeName, minOrders, minSuccessfulOrders, minIndexCount,
- *                            minProductCount, minTotalAmount, minSuccessfulAmount, sortBy, sortDir }
- * @returns {Promise<Object>} 返回 { total, list, summary } 分页结果
- */
-export function getSiteOrderRanking(params) {
-  return request.get('/admin/dashboard/site-order-ranking', { params, timeout: 60000 })
-}
-
 /** 导出站点订单排行为 XLSX。 */
 export function exportSiteOrderRanking(params) {
   return request.get('/admin/dashboard/site-order-ranking/export', { params, responseType: 'blob', timeout: 120000 })
@@ -74,6 +63,33 @@ export function getSites(params) {
   return request.get('/admin/dashboard/sites', { params })
 }
 
+/** 按站点聚合订单，支持全量结果排序与分页。 */
+export function getSiteOrderRanking(params) {
+  return request.get('/admin/dashboard/site-order-ranking', { params })
+}
+
+export function getSiteBehaviorState() {
+  return request.get('/admin/dashboard/site-behavior')
+}
+
+export function getSiteBehaviorReport(taskId) {
+  return request.get(`/admin/dashboard/site-behavior/${taskId}`)
+}
+
+export function runSiteBehavior(dateRange) {
+  return request.post('/admin/dashboard/site-behavior', dateRange)
+}
+
+/** 读取手动 UA 规则（追加到内置 LogPilot UA 规则库）。 */
+export function getSiteBehaviorRules() {
+  return request.get('/admin/dashboard/site-behavior/rules')
+}
+
+/** 保存手动 UA 规则，下一次读取日报时生效。 */
+export function updateSiteBehaviorRules(payload) {
+  return request.put('/admin/dashboard/site-behavior/rules', payload)
+}
+
 /** 管理员清空全部站点资料及收录历史，保留订单与商品。 */
 export function clearAllSites() {
   return request.delete('/admin/dashboard/sites/clear')
@@ -98,57 +114,31 @@ export function clearAllOrders() {
  * @param {Object} params - 查询参数 { page, size, domain[], category[], productCategory[], name }
  * @returns {Promise<Object>} 返回 { total, list } 分页结果
  */
-export function getProducts(params) {
-  return request.get('/admin/dashboard/products', { params })
-}
+
 
 /** Cursor-based workspace APIs; list/count/export share one filter contract. */
-export function searchProducts(data) {
-  return request.post('/admin/dashboard/products/search', data, { timeout: 25000 })
-}
-export function countFilteredProducts(data) {
-  return request.post('/admin/dashboard/products/count', data, { timeout: 12000 })
-}
-export function getProductDomainOptions(keyword) {
-  return request.get('/admin/dashboard/products/domain-options', { params: { keyword }, timeout: 7000 })
-}
-export function createProductExport(data) {
-  return request.post('/admin/dashboard/product-exports', data)
-}
-export function listProductExports() {
-  return request.get('/admin/dashboard/product-exports')
-}
-export function cancelProductExport(id) {
-  return request.post(`/admin/dashboard/product-exports/${id}/cancel`)
-}
-export function getProductExportDownload(id) {
-  return request.post(`/admin/dashboard/product-exports/${id}/ticket`)
-}
+
+
+
+
+
+
+
 
 /** Delete selected products and their crawl fingerprints. */
-export function deleteProducts(ids) {
-  return request.delete('/admin/dashboard/products', { data: ids })
-}
+
 
 /** Delete up to 500 newest products in the applied workspace filter and snapshot. */
-export function deleteFilteredProductBatch(data) {
-  return request.post('/admin/dashboard/products/delete-batch', data, { timeout: 30000 })
-}
+
 
 /** Delete all products matching the current list filters. */
-export function clearProducts(params) {
-  return request.delete('/admin/dashboard/products/clear', { params })
-}
+
 
 /** Download products in a destination engine's native import CSV layout. */
-export function exportProducts(params) {
-  return request.get('/admin/dashboard/products/export', { params, responseType: 'blob' })
-}
+
 
 /** Download normalized crawler fields as an XLSX workbook. */
-export function exportProductsExcel(params) {
-  return request.get('/admin/dashboard/products/export/excel', { params, responseType: 'blob' })
-}
+
 
 /**
  * 获取指定站点的 Google 收录指数历史

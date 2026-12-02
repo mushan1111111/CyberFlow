@@ -1,0 +1,846 @@
+{
+  "capturedAt": "2026-10-27T16:02:04.577Z",
+  "viewportHeight": 1000,
+  "rows": [
+    {
+      "page": "login",
+      "width": 1440,
+      "h1": {
+        "text": "让每一次采集，\n都创造价值。",
+        "size": "54px",
+        "weight": "600"
+      },
+      "docSW": 1440,
+      "docCW": 1440,
+      "bodyFont": "\"CyberFlow Sans\", Inter, \"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "cards": 0,
+      "tableCount": 0,
+      "tableOverflow": 0,
+      "textEls": 23,
+      "minFont": 11,
+      "smallText": 4,
+      "sizes": {
+        "11": 4,
+        "12": 10,
+        "14": 5,
+        "19": 1,
+        "30": 1,
+        "54": 2
+      },
+      "buttons": 2,
+      "unnamedButtons": 0,
+      "samples": [
+        {
+          "tag": "span",
+          "cls": "brand-mark",
+          "text": "CF",
+          "size": 11
+        },
+        {
+          "tag": "p",
+          "cls": "story-kicker",
+          "text": "E-COMMERCE INTELLIGENCE ",
+          "size": 11
+        },
+        {
+          "tag": "span",
+          "cls": "",
+          "text": "01",
+          "size": 11
+        },
+        {
+          "tag": "span",
+          "cls": "",
+          "text": "02",
+          "size": 11
+        }
+      ]
+    },
+    {
+      "page": "login",
+      "width": 900,
+      "h1": {
+        "text": "让每一次采集，都创造价值。",
+        "size": "36px",
+        "weight": "600"
+      },
+      "docSW": 900,
+      "docCW": 900,
+      "bodyFont": "\"CyberFlow Sans\", Inter, \"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "cards": 0,
+      "tableCount": 0,
+      "tableOverflow": 0,
+      "textEls": 11,
+      "minFont": 11,
+      "smallText": 1,
+      "sizes": {
+        "11": 1,
+        "12": 6,
+        "14": 2,
+        "19": 1,
+        "30": 1
+      },
+      "buttons": 2,
+      "unnamedButtons": 0,
+      "samples": [
+        {
+          "tag": "span",
+          "cls": "brand-mark",
+          "text": "CF",
+          "size": 11
+        }
+      ]
+    },
+    {
+      "page": "login",
+      "width": 640,
+      "h1": {
+        "text": "让每一次采集，都创造价值。",
+        "size": "36px",
+        "weight": "600"
+      },
+      "docSW": 640,
+      "docCW": 640,
+      "bodyFont": "\"CyberFlow Sans\", Inter, \"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "cards": 0,
+      "tableCount": 0,
+      "tableOverflow": 0,
+      "textEls": 11,
+      "minFont": 11,
+      "smallText": 1,
+      "sizes": {
+        "11": 1,
+        "12": 6,
+        "14": 2,
+        "19": 1,
+        "26": 1
+      },
+      "buttons": 2,
+      "unnamedButtons": 0,
+      "samples": [
+        {
+          "tag": "span",
+          "cls": "brand-mark",
+          "text": "CF",
+          "size": 11
+        }
+      ]
+    },
+    {
+      "page": "overview",
+      "width": 1440,
+      "h1": {
+        "text": "运营总览",
+        "size": "26px",
+        "weight": "600"
+      },
+      "docSW": 1430,
+      "docCW": 1430,
+      "bodyFont": "\"CyberFlow Sans\", Inter, \"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "cards": 0,
+      "tableCount": 3,
+      "tableOverflow": 0,
+      "textEls": 433,
+      "minFont": 11,
+      "smallText": 3,
+      "sizes": {
+        "11": 3,
+        "12": 112,
+        "14": 305,
+        "16": 5,
+        "19": 3,
+        "26": 1,
+        "30": 4
+      },
+      "buttons": 37,
+      "unnamedButtons": 0,
+      "samples": [
+        {
+          "tag": "span",
+          "cls": "",
+          "text": "CF",
+          "size": 11
+        },
+        {
+          "tag": "small",
+          "cls": "",
+          "text": "DATA OPERATIONS",
+          "size": 11
+        },
+        {
+          "tag": "p",
+          "cls": "cf-page-header__eyebrow",
+          "text": "OPERATIONS CENTER",
+          "size": 11
+        }
+      ]
+    },
+    {
+      "page": "overview",
+      "width": 900,
+      "h1": {
+        "text": "运营总览",
+        "size": "26px",
+        "weight": "600"
+      },
+      "docSW": 890,
+      "docCW": 890,
+      "bodyFont": "\"CyberFlow Sans\", Inter, \"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "cards": 0,
+      "tableCount": 3,
+      "tableOverflow": 0,
+      "textEls": 431,
+      "minFont": 11,
+      "smallText": 3,
+      "sizes": {
+        "11": 3,
+        "12": 110,
+        "14": 305,
+        "16": 5,
+        "19": 3,
+        "26": 1,
+        "30": 4
+      },
+      "buttons": 38,
+      "unnamedButtons": 0,
+      "samples": [
+        {
+          "tag": "span",
+          "cls": "",
+          "text": "CF",
+          "size": 11
+        },
+        {
+          "tag": "small",
+          "cls": "",
+          "text": "DATA OPERATIONS",
+          "size": 11
+        },
+        {
+          "tag": "p",
+          "cls": "cf-page-header__eyebrow",
+          "text": "OPERATIONS CENTER",
+          "size": 11
+        }
+      ]
+    },
+    {
+      "page": "overview",
+      "width": 640,
+      "h1": {
+        "text": "运营总览",
+        "size": "22px",
+        "weight": "600"
+      },
+      "docSW": 640,
+      "docCW": 640,
+      "bodyFont": "\"CyberFlow Sans\", Inter, \"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "cards": 0,
+      "tableCount": 3,
+      "tableOverflow": 0,
+      "textEls": 430,
+      "minFont": 11,
+      "smallText": 3,
+      "sizes": {
+        "11": 3,
+        "12": 109,
+        "14": 305,
+        "16": 8,
+        "22": 1,
+        "24": 4
+      },
+      "buttons": 38,
+      "unnamedButtons": 0,
+      "samples": [
+        {
+          "tag": "span",
+          "cls": "",
+          "text": "CF",
+          "size": 11
+        },
+        {
+          "tag": "small",
+          "cls": "",
+          "text": "DATA OPERATIONS",
+          "size": 11
+        },
+        {
+          "tag": "p",
+          "cls": "cf-page-header__eyebrow",
+          "text": "OPERATIONS CENTER",
+          "size": 11
+        }
+      ]
+    },
+    {
+      "page": "sites",
+      "width": 1440,
+      "h1": {
+        "text": "站点与收录",
+        "size": "26px",
+        "weight": "600"
+      },
+      "docSW": 1430,
+      "docCW": 1430,
+      "bodyFont": "\"CyberFlow Sans\", Inter, \"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "cards": 0,
+      "tableCount": 1,
+      "tableOverflow": 0,
+      "textEls": 372,
+      "minFont": 11,
+      "smallText": 3,
+      "sizes": {
+        "11": 3,
+        "12": 121,
+        "14": 241,
+        "16": 2,
+        "26": 1,
+        "30": 4
+      },
+      "buttons": 51,
+      "unnamedButtons": 0,
+      "samples": [
+        {
+          "tag": "span",
+          "cls": "",
+          "text": "CF",
+          "size": 11
+        },
+        {
+          "tag": "small",
+          "cls": "",
+          "text": "DATA OPERATIONS",
+          "size": 11
+        },
+        {
+          "tag": "p",
+          "cls": "cf-page-header__eyebrow",
+          "text": "DATA BOARD",
+          "size": 11
+        }
+      ]
+    },
+    {
+      "page": "sites",
+      "width": 900,
+      "h1": {
+        "text": "站点与收录",
+        "size": "26px",
+        "weight": "600"
+      },
+      "docSW": 890,
+      "docCW": 890,
+      "bodyFont": "\"CyberFlow Sans\", Inter, \"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "cards": 0,
+      "tableCount": 1,
+      "tableOverflow": 0,
+      "textEls": 371,
+      "minFont": 11,
+      "smallText": 3,
+      "sizes": {
+        "11": 3,
+        "12": 120,
+        "14": 241,
+        "16": 2,
+        "26": 1,
+        "30": 4
+      },
+      "buttons": 52,
+      "unnamedButtons": 0,
+      "samples": [
+        {
+          "tag": "span",
+          "cls": "",
+          "text": "CF",
+          "size": 11
+        },
+        {
+          "tag": "small",
+          "cls": "",
+          "text": "DATA OPERATIONS",
+          "size": 11
+        },
+        {
+          "tag": "p",
+          "cls": "cf-page-header__eyebrow",
+          "text": "DATA BOARD",
+          "size": 11
+        }
+      ]
+    },
+    {
+      "page": "sites",
+      "width": 640,
+      "h1": {
+        "text": "站点与收录",
+        "size": "22px",
+        "weight": "600"
+      },
+      "docSW": 640,
+      "docCW": 640,
+      "bodyFont": "\"CyberFlow Sans\", Inter, \"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "cards": 0,
+      "tableCount": 1,
+      "tableOverflow": 0,
+      "textEls": 369,
+      "minFont": 11,
+      "smallText": 3,
+      "sizes": {
+        "11": 3,
+        "12": 118,
+        "14": 241,
+        "16": 2,
+        "22": 1,
+        "24": 4
+      },
+      "buttons": 52,
+      "unnamedButtons": 0,
+      "samples": [
+        {
+          "tag": "span",
+          "cls": "",
+          "text": "CF",
+          "size": 11
+        },
+        {
+          "tag": "small",
+          "cls": "",
+          "text": "DATA OPERATIONS",
+          "size": 11
+        },
+        {
+          "tag": "p",
+          "cls": "cf-page-header__eyebrow",
+          "text": "DATA BOARD",
+          "size": 11
+        }
+      ]
+    },
+    {
+      "page": "orders",
+      "width": 1440,
+      "h1": {
+        "text": "订单列表",
+        "size": "26px",
+        "weight": "600"
+      },
+      "docSW": 1430,
+      "docCW": 1430,
+      "bodyFont": "\"CyberFlow Sans\", Inter, \"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "cards": 0,
+      "tableCount": 1,
+      "tableOverflow": 0,
+      "textEls": 223,
+      "minFont": 11,
+      "smallText": 3,
+      "sizes": {
+        "11": 3,
+        "12": 75,
+        "14": 139,
+        "16": 1,
+        "26": 1,
+        "30": 4
+      },
+      "buttons": 19,
+      "unnamedButtons": 0,
+      "samples": [
+        {
+          "tag": "span",
+          "cls": "",
+          "text": "CF",
+          "size": 11
+        },
+        {
+          "tag": "small",
+          "cls": "",
+          "text": "DATA OPERATIONS",
+          "size": 11
+        },
+        {
+          "tag": "p",
+          "cls": "cf-page-header__eyebrow",
+          "text": "DATA BOARD",
+          "size": 11
+        }
+      ]
+    },
+    {
+      "page": "orders",
+      "width": 900,
+      "h1": {
+        "text": "订单列表",
+        "size": "26px",
+        "weight": "600"
+      },
+      "docSW": 890,
+      "docCW": 890,
+      "bodyFont": "\"CyberFlow Sans\", Inter, \"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "cards": 0,
+      "tableCount": 1,
+      "tableOverflow": 0,
+      "textEls": 222,
+      "minFont": 11,
+      "smallText": 3,
+      "sizes": {
+        "11": 3,
+        "12": 74,
+        "14": 139,
+        "16": 1,
+        "26": 1,
+        "30": 4
+      },
+      "buttons": 20,
+      "unnamedButtons": 0,
+      "samples": [
+        {
+          "tag": "span",
+          "cls": "",
+          "text": "CF",
+          "size": 11
+        },
+        {
+          "tag": "small",
+          "cls": "",
+          "text": "DATA OPERATIONS",
+          "size": 11
+        },
+        {
+          "tag": "p",
+          "cls": "cf-page-header__eyebrow",
+          "text": "DATA BOARD",
+          "size": 11
+        }
+      ]
+    },
+    {
+      "page": "orders",
+      "width": 640,
+      "h1": {
+        "text": "订单列表",
+        "size": "22px",
+        "weight": "600"
+      },
+      "docSW": 640,
+      "docCW": 640,
+      "bodyFont": "\"CyberFlow Sans\", Inter, \"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "cards": 0,
+      "tableCount": 1,
+      "tableOverflow": 0,
+      "textEls": 221,
+      "minFont": 11,
+      "smallText": 3,
+      "sizes": {
+        "11": 3,
+        "12": 73,
+        "14": 139,
+        "16": 1,
+        "22": 1,
+        "24": 4
+      },
+      "buttons": 20,
+      "unnamedButtons": 0,
+      "samples": [
+        {
+          "tag": "span",
+          "cls": "",
+          "text": "CF",
+          "size": 11
+        },
+        {
+          "tag": "small",
+          "cls": "",
+          "text": "DATA OPERATIONS",
+          "size": 11
+        },
+        {
+          "tag": "p",
+          "cls": "cf-page-header__eyebrow",
+          "text": "DATA BOARD",
+          "size": 11
+        }
+      ]
+    },
+    {
+      "page": "products",
+      "width": 1440,
+      "h1": {
+        "text": "商品列表",
+        "size": "26px",
+        "weight": "600"
+      },
+      "docSW": 1430,
+      "docCW": 1430,
+      "bodyFont": "\"CyberFlow Sans\", Inter, \"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "cards": 0,
+      "tableCount": 1,
+      "tableOverflow": 0,
+      "textEls": 566,
+      "minFont": 11,
+      "smallText": 3,
+      "sizes": {
+        "11": 3,
+        "12": 228,
+        "14": 331,
+        "16": 3,
+        "26": 1
+      },
+      "buttons": 15,
+      "unnamedButtons": 0,
+      "samples": [
+        {
+          "tag": "span",
+          "cls": "",
+          "text": "CF",
+          "size": 11
+        },
+        {
+          "tag": "small",
+          "cls": "",
+          "text": "DATA OPERATIONS",
+          "size": 11
+        },
+        {
+          "tag": "p",
+          "cls": "cf-page-header__eyebrow",
+          "text": "PRODUCT WORKSPACE",
+          "size": 11
+        }
+      ]
+    },
+    {
+      "page": "products",
+      "width": 900,
+      "h1": {
+        "text": "商品列表",
+        "size": "26px",
+        "weight": "600"
+      },
+      "docSW": 890,
+      "docCW": 890,
+      "bodyFont": "\"CyberFlow Sans\", Inter, \"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "cards": 0,
+      "tableCount": 1,
+      "tableOverflow": 0,
+      "textEls": 565,
+      "minFont": 11,
+      "smallText": 3,
+      "sizes": {
+        "11": 3,
+        "12": 227,
+        "14": 331,
+        "16": 3,
+        "26": 1
+      },
+      "buttons": 16,
+      "unnamedButtons": 0,
+      "samples": [
+        {
+          "tag": "span",
+          "cls": "",
+          "text": "CF",
+          "size": 11
+        },
+        {
+          "tag": "small",
+          "cls": "",
+          "text": "DATA OPERATIONS",
+          "size": 11
+        },
+        {
+          "tag": "p",
+          "cls": "cf-page-header__eyebrow",
+          "text": "PRODUCT WORKSPACE",
+          "size": 11
+        }
+      ]
+    },
+    {
+      "page": "products",
+      "width": 640,
+      "h1": {
+        "text": "商品列表",
+        "size": "22px",
+        "weight": "600"
+      },
+      "docSW": 640,
+      "docCW": 640,
+      "bodyFont": "\"CyberFlow Sans\", Inter, \"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "cards": 0,
+      "tableCount": 1,
+      "tableOverflow": 0,
+      "textEls": 564,
+      "minFont": 11,
+      "smallText": 3,
+      "sizes": {
+        "11": 3,
+        "12": 226,
+        "14": 331,
+        "16": 3,
+        "22": 1
+      },
+      "buttons": 16,
+      "unnamedButtons": 0,
+      "samples": [
+        {
+          "tag": "span",
+          "cls": "",
+          "text": "CF",
+          "size": 11
+        },
+        {
+          "tag": "small",
+          "cls": "",
+          "text": "DATA OPERATIONS",
+          "size": 11
+        },
+        {
+          "tag": "p",
+          "cls": "cf-page-header__eyebrow",
+          "text": "PRODUCT WORKSPACE",
+          "size": 11
+        }
+      ]
+    },
+    {
+      "page": "users",
+      "width": 1440,
+      "h1": {
+        "text": "用户管理",
+        "size": "26px",
+        "weight": "600"
+      },
+      "docSW": 1440,
+      "docCW": 1440,
+      "bodyFont": "\"CyberFlow Sans\", Inter, \"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "cards": 0,
+      "tableCount": 1,
+      "tableOverflow": 0,
+      "textEls": 47,
+      "minFont": 11,
+      "smallText": 3,
+      "sizes": {
+        "11": 3,
+        "12": 21,
+        "14": 21,
+        "16": 1,
+        "26": 1
+      },
+      "buttons": 9,
+      "unnamedButtons": 0,
+      "samples": [
+        {
+          "tag": "span",
+          "cls": "",
+          "text": "CF",
+          "size": 11
+        },
+        {
+          "tag": "small",
+          "cls": "",
+          "text": "DATA OPERATIONS",
+          "size": 11
+        },
+        {
+          "tag": "p",
+          "cls": "cf-page-header__eyebrow",
+          "text": "SYSTEM",
+          "size": 11
+        }
+      ]
+    },
+    {
+      "page": "users",
+      "width": 900,
+      "h1": {
+        "text": "用户管理",
+        "size": "26px",
+        "weight": "600"
+      },
+      "docSW": 900,
+      "docCW": 900,
+      "bodyFont": "\"CyberFlow Sans\", Inter, \"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "cards": 0,
+      "tableCount": 1,
+      "tableOverflow": 0,
+      "textEls": 46,
+      "minFont": 11,
+      "smallText": 3,
+      "sizes": {
+        "11": 3,
+        "12": 20,
+        "14": 21,
+        "16": 1,
+        "26": 1
+      },
+      "buttons": 10,
+      "unnamedButtons": 0,
+      "samples": [
+        {
+          "tag": "span",
+          "cls": "",
+          "text": "CF",
+          "size": 11
+        },
+        {
+          "tag": "small",
+          "cls": "",
+          "text": "DATA OPERATIONS",
+          "size": 11
+        },
+        {
+          "tag": "p",
+          "cls": "cf-page-header__eyebrow",
+          "text": "SYSTEM",
+          "size": 11
+        }
+      ]
+    },
+    {
+      "page": "users",
+      "width": 640,
+      "h1": {
+        "text": "用户管理",
+        "size": "22px",
+        "weight": "600"
+      },
+      "docSW": 640,
+      "docCW": 640,
+      "bodyFont": "\"CyberFlow Sans\", Inter, \"PingFang SC\", \"HarmonyOS Sans SC\", \"Microsoft YaHei\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+      "cards": 0,
+      "tableCount": 1,
+      "tableOverflow": 0,
+      "textEls": 45,
+      "minFont": 11,
+      "smallText": 3,
+      "sizes": {
+        "11": 3,
+        "12": 19,
+        "14": 21,
+        "16": 1,
+        "22": 1
+      },
+      "buttons": 10,
+      "unnamedButtons": 0,
+      "samples": [
+        {
+          "tag": "span",
+          "cls": "",
+          "text": "CF",
+          "size": 11
+        },
+        {
+          "tag": "small",
+          "cls": "",
+          "text": "DATA OPERATIONS",
+          "size": 11
+        },
+        {
+          "tag": "p",
+          "cls": "cf-page-header__eyebrow",
+          "text": "SYSTEM",
+          "size": 11
+        }
+      ]
+    }
+  ]
+}
