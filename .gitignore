@@ -225,3 +225,6 @@ __marimo__/
 
 # Local database backups (may contain sensitive order data)
 backups/
+
+# Leftover git merge conflict helper files
+.merge_tmp/

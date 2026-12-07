@@ -142,6 +142,7 @@ const routePermissions = {
   '/crawler/revenue-config': 'crawler:revenue:view',
   '/crawler/history': 'crawler:history:view',
   '/crawler/schedule': 'crawler:schedule:view',
+  '/crawler/site-account': 'crawler:site:sync',
   '/system/user': 'system:user:list',
   '/system/role': 'system:role:list',
   '/system/menu': 'system:menu:list',

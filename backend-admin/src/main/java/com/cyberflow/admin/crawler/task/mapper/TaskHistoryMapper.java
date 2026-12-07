@@ -35,12 +35,12 @@ public interface TaskHistoryMapper extends BaseMapper<TaskHistory> {
             "DATE_SUB(DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 8 HOUR)), INTERVAL 8 HOUR) AND UTC_TIMESTAMP() THEN 1 ELSE 0 END), 0) AS successToday, " +
             "COALESCE(SUM(CASE WHEN status='FAILED' AND finished_at BETWEEN " +
             "DATE_SUB(DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 8 HOUR)), INTERVAL 8 HOUR) AND UTC_TIMESTAMP() THEN 1 ELSE 0 END), 0) AS failedToday " +
-            "FROM task_history WHERE type IN ('site_crawl','site_index','order_crawl','site_health')")
+            "FROM task_history WHERE type IN ('site_crawl','site_index','order_crawl','site_health','site_account')")
     Map<String, Object> selectOverviewCounts();
 
     /** Count active work by task type so the UI can prevent duplicate dispatches. */
     @Select("SELECT type, COUNT(*) AS activeCount FROM task_history " +
-            "WHERE type IN ('site_crawl','site_index','order_crawl','site_health') AND status IN ('PENDING','RUNNING','PAUSED') GROUP BY type")
+            "WHERE type IN ('site_crawl','site_index','order_crawl','site_health','site_account') AND status IN ('PENDING','RUNNING','PAUSED') GROUP BY type")
     List<Map<String, Object>> selectActiveCountsByType();
 
     /** Count active order tasks by their site-group scope (group-A, group-B, ...). */
@@ -54,18 +54,18 @@ public interface TaskHistoryMapper extends BaseMapper<TaskHistory> {
             "h.progress, h.progress_message, h.cursor_before, h.cursor_after, h.rows_affected, " +
             "h.error_msg, h.duration_ms, h.started_at, h.finished_at, h.created_at " +
             "FROM task_history h INNER JOIN " +
-            "(SELECT type, MAX(id) AS id FROM task_history WHERE type IN ('site_crawl','site_index','order_crawl','site_health') GROUP BY type) newest ON newest.id=h.id " +
+            "(SELECT type, MAX(id) AS id FROM task_history WHERE type IN ('site_crawl','site_index','order_crawl','site_health','site_account') GROUP BY type) newest ON newest.id=h.id " +
             "ORDER BY h.created_at DESC")
     List<TaskHistory> selectLatestTasksByType();
 
-    @Select("SELECT MAX(finished_at) FROM task_history WHERE type IN ('site_crawl','site_index','order_crawl','site_health') AND status='SUCCESS'")
+    @Select("SELECT MAX(finished_at) FROM task_history WHERE type IN ('site_crawl','site_index','order_crawl','site_health','site_account') AND status='SUCCESS'")
     LocalDateTime selectLatestSuccessAt();
 
     /** Read task state and the append-only log's logical character length. */
     @Select("SELECT h.task_id AS taskId, h.status, " +
             "COALESCE((SELECT SUM(l.content_length) FROM task_crawl_log l " +
             "WHERE l.task_id=h.task_id), 0) AS totalLength " +
-            "FROM task_history h WHERE h.task_id=#{taskId} AND h.type IN ('site_crawl','site_index','order_crawl','site_health') LIMIT 1")
+            "FROM task_history h WHERE h.task_id=#{taskId} AND h.type IN ('site_crawl','site_index','order_crawl','site_health','site_account') LIMIT 1")
     Map<String, Object> selectLogMetadata(@Param("taskId") String taskId);
 
     /** Fetch only immutable chunks overlapping the requested logical range. */
@@ -73,7 +73,7 @@ public interface TaskHistoryMapper extends BaseMapper<TaskHistory> {
             "SELECT id, content, " +
             "COALESCE(SUM(content_length) OVER (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS startOffset, " +
             "SUM(content_length) OVER (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS endOffset " +
-            "FROM task_crawl_log WHERE task_id=#{taskId} AND EXISTS (SELECT 1 FROM task_history h WHERE h.task_id=task_crawl_log.task_id AND h.type IN ('site_crawl','site_index','order_crawl','site_health'))) " +
+            "FROM task_crawl_log WHERE task_id=#{taskId} AND EXISTS (SELECT 1 FROM task_history h WHERE h.task_id=task_crawl_log.task_id AND h.type IN ('site_crawl','site_index','order_crawl','site_health','site_account'))) " +
             "SELECT content, startOffset, endOffset FROM ordered_log " +
             "WHERE endOffset > #{startOffset} AND startOffset < #{endOffset} ORDER BY id")
     List<Map<String, Object>> selectLogSegments(@Param("taskId") String taskId,
@@ -81,7 +81,7 @@ public interface TaskHistoryMapper extends BaseMapper<TaskHistory> {
                                                  @Param("endOffset") long endOffset);
 
     /** Stream complete downloads without materializing the task log in memory. */
-    @Select("SELECT content FROM task_crawl_log WHERE task_id=#{taskId} AND EXISTS (SELECT 1 FROM task_history h WHERE h.task_id=task_crawl_log.task_id AND h.type IN ('site_crawl','site_index','order_crawl','site_health')) ORDER BY id")
+    @Select("SELECT content FROM task_crawl_log WHERE task_id=#{taskId} AND EXISTS (SELECT 1 FROM task_history h WHERE h.task_id=task_crawl_log.task_id AND h.type IN ('site_crawl','site_index','order_crawl','site_health','site_account')) ORDER BY id")
     @Options(fetchSize = 100)
     Cursor<Map<String, Object>> streamLogSegments(@Param("taskId") String taskId);
 }

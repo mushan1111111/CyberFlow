@@ -62,6 +62,13 @@ class AsyncSiteCrawler:
         self.client: aiohttp.ClientSession | None = None
         self.token: str | None = None
         self.retired_domains: list[dict] = []
+        # server_name -> server_ip, built from the full site/site/list snapshot.
+        # domain/domain/list carries only server_name (no IP), so this map lets
+        # us fill the IP for domains the sync account cannot see in site/list
+        # and, more importantly, refresh stale IPs after a site is moved to a
+        # different server.  Names mapped to more than one IP are ambiguous and
+        # deliberately left out so we never guess.
+        self.server_ip_by_name: dict[str, str] = {}
 
     async def login(self) -> str:
         """登录管理平台，获取 JWT Bearer Token。
@@ -105,14 +112,21 @@ class AsyncSiteCrawler:
             dict: 以 domain 为键，站点详情为值的映射字典
         """
         site_map = {}
+        server_ips: dict[str, set[str]] = {}
         items = await fetch_admin_pages(
             self.client, f"{self.base_url}/adminapi/site/site/list",
             page_size=self.page_size, headers=self._headers(), on_retry=self.on_retry,
         )
         for item in items:
+            server_info = item.get("server_info") if isinstance(item.get("server_info"), dict) else {}
+            # Collect the authoritative server name -> IP mapping from every
+            # row of the snapshot, including rows whose domain is missing.
+            name = str(server_info.get("server_name") or "").strip()
+            ip = str(server_info.get("server_ip") or "").strip()
+            if name and ip:
+                server_ips.setdefault(name, set()).add(ip)
             domain = item.get("site_domain", "").strip()
             if domain:
-                server_info = item.get("server_info") if isinstance(item.get("server_info"), dict) else {}
                 admin_info = item.get("admin_info") if isinstance(item.get("admin_info"), dict) else {}
                 site_map[domain] = {
                     "theme_name": item.get("theme_name", ""),
@@ -129,7 +143,18 @@ class AsyncSiteCrawler:
                         item.get("adddate") or item.get("create_data") or item.get("created_at")
                     ),
                 }
-        logger.info(f"📋 Site map built: {len(site_map)} domains")
+        # An ambiguous name (two IPs in the same snapshot) is unsafe to use as
+        # a fallback; leave it to the per-domain server_info path instead.
+        self.server_ip_by_name = {
+            name: next(iter(ips)) for name, ips in server_ips.items() if len(ips) == 1
+        }
+        if len(server_ips) != len(self.server_ip_by_name):
+            logger.warning(
+                f"⚠️ {len(server_ips) - len(self.server_ip_by_name)} server name(s) map to "
+                "multiple IPs; skipped in the IP fallback"
+            )
+        logger.info(f"📋 Site map built: {len(site_map)} domains, "
+                    f"{len(self.server_ip_by_name)} server name→IP mappings")
         return site_map
 
     async def fetch_domains(self, site_map: dict, since: str | None = None) -> list[dict]:
@@ -227,6 +252,16 @@ class AsyncSiteCrawler:
                 # Personal syncs may only touch rows the account can
                 # actually see in site/site/list.
                 continue
+            # domain/list carries server_name but never server_ip.  When the
+            # per-domain site/list row is missing (the account cannot see that
+            # site), fall back to the server-name mapping built from the same
+            # snapshot.  The name here is the *current* server, so this also
+            # refreshes a stale IP after a site is moved: site_info's upsert
+            # replaces the old IP whenever the incoming value is non-empty.
+            if not record.get("server_ip"):
+                name = str(record.get("server_name") or "").strip()
+                if name and (mapped_ip := self.server_ip_by_name.get(name)):
+                    record["server_ip"] = mapped_ip
             results.append(record)
         logger.info(f"📦 Fetched {len(results)} domains (since={since})")
         return results

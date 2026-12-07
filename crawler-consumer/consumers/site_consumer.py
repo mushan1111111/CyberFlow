@@ -618,7 +618,9 @@ class SiteConsumer(BaseConsumer):
                              theme_name=COALESCE(NULLIF(VALUES(theme_name), ''), theme_name),
                              product_category=COALESCE(NULLIF(VALUES(product_category), ''), product_category),
                              cat_names=COALESCE(NULLIF(VALUES(cat_names), CAST('[]' AS JSON)), cat_names),
-                             site_tag=VALUES(site_tag),
+                             -- Never downgrade a manually corrected batch/copy
+                             -- site back to standalone (0) on a global resync.
+                             site_tag=CASE WHEN VALUES(site_tag) > 0 THEN VALUES(site_tag) ELSE site_tag END,
                              last_submitted_at=COALESCE(VALUES(last_submitted_at), last_submitted_at),
                              domain_applied_at=COALESCE(VALUES(domain_applied_at), domain_applied_at),
                              created_at=COALESCE(VALUES(created_at), created_at)""",

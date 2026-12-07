@@ -39,7 +39,7 @@ public class TaskHistoryService {
      */
     public TaskHistory getByTaskId(String taskId) {
         QueryWrapper<TaskHistory> wrapper = new QueryWrapper<>();
-        wrapper.in("type", List.of("site_crawl","site_index","order_crawl","site_health"));
+        wrapper.in("type", List.of("site_crawl","site_index","order_crawl","site_health","site_account"));
         wrapper.select(TaskHistory.class, field -> !"crawl_log".equals(field.getColumn()));
         wrapper.eq("task_id", taskId);
         return taskHistoryMapper.selectOne(wrapper);
@@ -115,7 +115,7 @@ public class TaskHistoryService {
     public Page<TaskHistory> list(int pageNum, int pageSize, String type, String status, String keyword) {
         Page<TaskHistory> page = new Page<>(pageNum, pageSize);
         QueryWrapper<TaskHistory> wrapper = new QueryWrapper<>();
-        wrapper.in("type", List.of("site_crawl","site_index","order_crawl","site_health"));
+        wrapper.in("type", List.of("site_crawl","site_index","order_crawl","site_health","site_account"));
         // 日志可能很大，列表接口不读取正文；按 taskId 查看时再单独获取。
         wrapper.select(TaskHistory.class, field -> !"crawl_log".equals(field.getColumn()));
         if (type != null && !type.isBlank() && !"all".equalsIgnoreCase(type)) {
@@ -173,7 +173,7 @@ public class TaskHistoryService {
     /** Return independent totals for each crawler type for the task-history tabs. */
     public Map<String, Long> summary() {
         List<Map<String, Object>> rows = taskHistoryMapper.selectMaps(
-                new QueryWrapper<TaskHistory>().in("type",List.of("site_crawl","site_index","order_crawl","site_health")).select("type", "COUNT(*) AS total").groupBy("type")
+                new QueryWrapper<TaskHistory>().in("type",List.of("site_crawl","site_index","order_crawl","site_health","site_account")).select("type", "COUNT(*) AS total").groupBy("type")
         );
         Map<String, Long> result = new LinkedHashMap<>();
         result.put("all", 0L);

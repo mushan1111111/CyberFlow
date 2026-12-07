@@ -68,7 +68,7 @@ public class TaskResultConsumer {
             new LambdaQueryWrapper<TaskHistory>().eq(TaskHistory::getTaskId, taskId)
         );
         if (history != null) {
-            if (!java.util.Set.of("site_crawl", "site_index", "order_crawl", "site_health").contains(history.getType())) {
+            if (!java.util.Set.of("site_crawl", "site_index", "order_crawl", "site_health", "site_account").contains(history.getType())) {
                 log.info("Ignoring result for task outside operations scope: {}", taskId);
                 return;
             }
