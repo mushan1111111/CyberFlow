@@ -249,6 +249,7 @@ CREATE TABLE IF NOT EXISTS `orders` (
   `payment_channel` varchar(100) NOT NULL DEFAULT '',
   `platform_order_num` varchar(128) NOT NULL DEFAULT '',
   `merchant_order_num` varchar(128) NOT NULL DEFAULT '',
+  `transaction_id` varchar(64) NOT NULL DEFAULT '',
   `merchant_identity_key` binary(32) DEFAULT NULL,
   PRIMARY KEY (`user_group`,`id`),
   UNIQUE KEY `uk_order_merchant_identity` (`user_group`,`merchant_identity_key`),

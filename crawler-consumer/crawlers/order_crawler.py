@@ -296,6 +296,7 @@ class AsyncOrderCrawler:
         cutoff = datetime.fromisoformat(self.since_time) - timedelta(minutes=30) if self.since_time else None
         previous_time = None
         seen_rows, orders = set(), {}
+        filtered_out: list[tuple[str,str,str,str]] = []
         page, maximum_id, skipped = 1, max(0,self._order_id({"id":legacy_cursor})), 0
         while True:
             if self.on_retry:
@@ -335,17 +336,27 @@ class AsyncOrderCrawler:
                 channel = str(item.get("pay_channel_name") or item.get("channel") or "").lower()
                 card = item.get("cardNumber") or item.get("card_no") or item.get("card_number") or ""
                 if any(term in channel for term in ("测试","ig-3","test-mutiwp")) or card in self.filter_card_number_exclude:
+                    filtered_out.append((merchant, submitted, channel or "无通道", card or "无卡号"))
                     continue
                 if cutoff and current < cutoff:
                     continue
-                key = (domain,merchant)
-                candidate = {**item,"create_time":submitted,"orderSn":merchant,"product_host":domain}
+                # A merchant order number may be reused across payment attempts
+                # (and even across unrelated orders on the same site).  The
+                # platform's transactionId is the only stable per-attempt
+                # identity, so include it when present to avoid collapsing a
+                # paid order into a later failed retry that shares the number.
+                transaction_id = str(item.get("transactionId") or "").strip()
+                key = (domain, merchant, transaction_id) if transaction_id else (domain, merchant)
+                candidate = {**item,"create_time":submitted,"orderSn":merchant,"product_host":domain,"transactionId":transaction_id}
                 if key not in orders or submitted > orders[key]["create_time"]:
                     orders[key] = candidate
             if not items or not self._has_next_page(data,len(items),page) or (cutoff and times and min(times)<cutoff):
                 break
             page += 1
             await asyncio.sleep(0.1)
+        if filtered_out and self.on_retry:
+            preview = "; ".join(f"单号={m} 时间={t} 通道={c} 卡号={k}" for m,t,c,k in filtered_out[:20])
+            await self.on_retry(f"已按测试通道/排除卡号过滤 {len(filtered_out)} 笔订单：{preview}")
         logger.info(f"Merchant order sync: pages={page}, unique_orders={len(orders)}, missing_identity={skipped}")
         if skipped and self.on_retry:
             await self.on_retry(f"已跳过 {skipped} 条缺少商户订单号或站点的记录，未使用接口数字 ID 代替")

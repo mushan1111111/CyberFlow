@@ -51,6 +51,8 @@ class OrderPlatformStatusDatabaseTest(unittest.IsolatedAsyncioTestCase):
             if not await cur.fetchone(): await cur.execute('ALTER TABLE orders ADD is_alarm INT NULL')
             await cur.execute("SHOW COLUMNS FROM orders LIKE 'customer_ip'")
             if not await cur.fetchone(): await cur.execute('ALTER TABLE orders ADD customer_ip VARCHAR(45) NULL')
+            await cur.execute("SHOW COLUMNS FROM orders LIKE 'transaction_id'")
+            if not await cur.fetchone(): await cur.execute("ALTER TABLE orders ADD transaction_id VARCHAR(64) NOT NULL DEFAULT ''")
             await cur.execute("INSERT INTO site_info (username,site_domain,admin_name,user_group) VALUES ('fixture','shop.test','alice','A')")
         await self.apply_identity_migration()
         self.consumer = OrderConsumer.__new__(OrderConsumer)

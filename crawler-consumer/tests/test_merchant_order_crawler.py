@@ -6,8 +6,9 @@ from crawlers.order_crawler import AsyncOrderCrawler
 from test_order_platform_status import Client
 
 
-def row(source_id, merchant, timestamp, domain='shop.example', amount=10):
-    return dict(id=source_id,orderSn=merchant,create_time=timestamp,product_host=domain,amount=amount)
+def row(source_id, merchant, timestamp, domain='shop.example', amount=10, transaction_id=''):
+    return dict(id=source_id,orderSn=merchant,create_time=timestamp,product_host=domain,amount=amount,
+                transactionId=transaction_id)
 
 
 def page(rows,total=20000):
@@ -37,6 +38,20 @@ class MerchantOrderCrawlerTest(unittest.IsolatedAsyncioTestCase):
         _,rows,_=await self.fetch([page([
             row(1,'00001','2026-11-04 12:03:00'),row(1,'00001','2026-11-04 12:02:00','other.example')],total=2)])
         self.assertEqual(2,len(rows))
+
+    async def test_same_merchant_with_different_transaction_ids_is_not_collapsed(self):
+        _,rows,_=await self.fetch([page([
+            row(1,'00001','2026-11-04 12:03:00',amount=30,transaction_id='txA'),
+            row(2,'00001','2026-11-04 12:02:00',amount=10,transaction_id='txB')],total=2)])
+        self.assertEqual(2,len(rows))
+        self.assertEqual({'txA','txB'},{r['transactionId'] for r in rows})
+
+    async def test_same_merchant_without_transaction_id_keeps_latest(self):
+        _,rows,_=await self.fetch([page([
+            row(1,'00001','2026-11-04 12:03:00',amount=30),
+            row(2,'00001','2026-11-04 12:02:00',amount=10)],total=2)])
+        self.assertEqual(1,len(rows))
+        self.assertEqual(30,rows[0]['amount'])
 
     async def test_boundary_ties_are_read_and_only_one_page_is_read_without_new_data(self):
         crawler,rows,_=await self.fetch([

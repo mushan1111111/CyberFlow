@@ -276,12 +276,23 @@ class OrderConsumer(BaseConsumer):
                     product_host = self._normalize_domain(r.get("product_host"))
                     merchant = str(r.get("orderSn") or "").strip()
                     if not merchant or not product_host:
+                        logger.warning(f"⚠️ 跳过缺少商户单号或域名的订单: orderSn={r.get('orderSn')!r} "
+                                       f"product_host={r.get('product_host')!r} create_time={r.get('create_time')!r} "
+                                       f"pay_channel={r.get('pay_channel_name') or r.get('channel')!r}")
                         continue
                     if len(merchant)>128 or len(product_host)>255:
                         raise ValueError("支付平台商户订单号或域名过长")
+                    # A merchant order number may be reused across payment
+                    # attempts, so the platform transactionId must participate
+                    # in the identity; otherwise a paid order can be overwritten
+                    # by a later failed retry sharing the same orderSn.
+                    transaction_id = str(r.get("transactionId") or "").strip()
+                    identity_material = product_host + "\x1f" + merchant
+                    if transaction_id:
+                        identity_material += "\x1f" + transaction_id
                     # aiomysql 0.2 calls a removed PyMySQL byte encoder. Pass
                     # hex text and let MySQL decode it into the BINARY key.
-                    identity = hashlib.sha256((product_host+"\x1f"+merchant).encode()).hexdigest()
+                    identity = hashlib.sha256(identity_material.encode()).hexdigest()
                     admin_name = ""
                     theme_name = ""
                     product_category = ""
@@ -340,8 +351,8 @@ class OrderConsumer(BaseConsumer):
                         """INSERT INTO orders (id, amount, currency, create_time, product_host,
                            pay_status_text, card_number, customer_ip_country, shipping_email,
                            shipping_address, is_valid, admin_name, user_group, theme_name,
-                           product_category, site_tag, product_info, payment_channel, merchant_order_num, platform_order_num, merchant_identity_key, is_alarm, is_fraud, customer_ip)
-                           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, UNHEX(%s), %s, %s, %s)
+                           product_category, site_tag, product_info, payment_channel, merchant_order_num, platform_order_num, transaction_id, merchant_identity_key, is_alarm, is_fraud, customer_ip)
+                           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, UNHEX(%s), %s, %s, %s)
                            ON DUPLICATE KEY UPDATE
                            amount=VALUES(amount), currency=VALUES(currency),
                            create_time=VALUES(create_time), product_host=VALUES(product_host),
@@ -357,6 +368,7 @@ class OrderConsumer(BaseConsumer):
                            payment_channel=COALESCE(NULLIF(VALUES(payment_channel),''),payment_channel),
                            merchant_order_num=COALESCE(NULLIF(VALUES(merchant_order_num),''),merchant_order_num),
                            platform_order_num=COALESCE(NULLIF(VALUES(platform_order_num),''),platform_order_num),
+                           transaction_id=COALESCE(NULLIF(VALUES(transaction_id),''),transaction_id),
                            is_valid=COALESCE(VALUES(is_valid), is_valid),
                            is_alarm=COALESCE(VALUES(is_alarm), is_alarm),
                            is_fraud=COALESCE(VALUES(is_fraud), is_fraud),
@@ -378,7 +390,7 @@ class OrderConsumer(BaseConsumer):
                          self._platform_flag(r.get("is_valid")), admin_name, effective_user_group,
                          theme_name, product_category, site_tag, product_info,
                          r.get("payment_channel") or r.get("pay_channel_name") or "",
-                         merchant, r.get("platform_order_num") or "", identity,
+                         merchant, r.get("platform_order_num") or "", transaction_id, identity,
                          self._platform_alarm_code(r.get("is_alarm")),
                          self._risk_flag(r.get("is_alarm")), customer_ip_from_order(r)),
                     )
